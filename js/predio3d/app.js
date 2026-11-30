@@ -315,6 +315,7 @@ function passoVisual(k) {
     if (d === 0) continue;
     fl.esc = Math.abs(d) < .002 ? fl.escAlvo : fl.esc + d * k;
     fl.paredes.scale.y = fl.fach.scale.y = fl.esc;
+    cena.atualizarSombra();                                       // a parede baixou/subiu: refaz a sombra estática
   }
 }
 
@@ -359,6 +360,7 @@ function aplicarModo({ snap = false, reenquadrar = true } = {}) {
     for (const fl of pred.pisos) { fl.esc = fl.escAlvo; fl.paredes.scale.y = fl.fach.scale.y = fl.esc; }
   }
   atualizarSalas();
+  cena.atualizarSombra();
   if (reenquadrar) vistaModo(!snap);
 }
 
@@ -476,6 +478,7 @@ function reconstruir(brutas) {
 
   const { W, D, H } = pred.medidas;
   cena.ajustarSombra(W, D, H);
+  cena.aplicarTema(window.Tema?.escuro() ?? false);      // materiais novos recebem a intensidade de reflexo do tema
   $("#vazio").hidden = estado.salas.length > 0;
   if (!estado.salas.length) {
     $("#vazio-link").hidden = !ehAdmin;
@@ -544,7 +547,7 @@ document.addEventListener("temachange", (e) => cena.aplicarTema(e.detail.escuro)
 
 // ======================= LOOP DE ANIMAÇÃO =======================
 addEventListener("resize", cena.redimensionar);
-cena.redimensionar();
+cena.iniciar();
 
 const relogio = new THREE.Clock();
 const FAIXA = { 1: -.72, [-1]: -.12 };   // sentidos opostos andam em faixas diferentes do corredor

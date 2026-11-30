@@ -147,6 +147,7 @@ export function detalharEntorno(p, grp, W, D) {
     const dir = i % 2 ? -1 : 1, lote = new Lote(), g = new THREE.Group();
     carro(new Pincel(lote), mat.carros[(i * 2 + 1) % mat.carros.length], ["taxi", "suv", "entrega", "sedanEsporte"][i]);
     lote.construir(g);
+    g.traverse((o) => { o.castShadow = false; });
     g.rotation.y = dir * Math.PI / 2;
     g.position.set(-70 + i * 37, CHAO + .05, zRua + dir * 1.5);
     grp.add(g);

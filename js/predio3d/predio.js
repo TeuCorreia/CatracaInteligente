@@ -153,6 +153,7 @@ function criarAndar(pred, idx, andar, salas, { W, D, colunas }) {
       fl, dir: k % 2 ? 1 : -1, min: -W / 2 + PAD + 2.0, max: W / 2 - PAD - 1.2, vel: .55 + ((k * 13) % 5) * .12,
       x: -W / 2 + 3 + ((k * 37 + idx * 11 + 5) % Math.max(2, Math.round(W - 6))),
     });
+    pessoa.g.traverse((o) => { o.castShadow = false; });   // anda pelo corredor: fora da sombra estática
     grp.add(pessoa.g); pred.andarilhos.push(pessoa);
   }
   pred.raiz.add(grp);

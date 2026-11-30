@@ -72,6 +72,7 @@ function carroAndando(grp, modelo, { eixo, faixa, dir, pos, min, max, v }) {
   sombraContato(lp, 0, .012, 0, 2.3, 4);
   if (!desenharModelo(lp, modelo, { comprimento: 3.1 }, OPC.casco)) return null;
   lote.construir(g);
+  g.traverse((o) => { o.castShadow = false; });   // anda: não entra na sombra estática do sol (tem a sombra de contato)
   // frente do modelo em +z: ao longo de x gira ±90°, ao longo de z gira 0/180°
   g.rotation.y = eixo === "x" ? dir * Math.PI / 2 : dir > 0 ? 0 : Math.PI;
   if (eixo === "x") g.position.set(pos, CHAO + .05, faixa); else g.position.set(faixa, CHAO + .05, pos);
@@ -83,6 +84,7 @@ function carroAndando(grp, modelo, { eixo, faixa, dir, pos, min, max, v }) {
 function pedestre(grp, i, { eixo, linha, pos, min, max, dir, v, vaiEVolta = false }) {
   const pessoa = criarPessoa(40 + i * 3, { mochila: i % 3 !== 1 });
   if (eixo === "x") pessoa.g.position.set(pos, CHAO + .08, linha); else pessoa.g.position.set(linha, CHAO + .08, pos);
+  pessoa.g.traverse((o) => { o.castShadow = false; });
   grp.add(pessoa.g);
   return Object.assign(pessoa, { eixo, dir, v, min, max, vaiEVolta, pos });
 }
