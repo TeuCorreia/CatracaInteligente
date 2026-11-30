@@ -44,7 +44,7 @@ const estado = {
 // Como cada modo de visão ajusta a transparência (ver passoVisual)
 const PRESETS = {
   fora:   { parede: .95, fach: 1,   vidro: .5,  vol: 0,   aresta: 0 },
-  transp: { parede: .16, fach: .14, vidro: .1,  vol: .13, aresta: .85 },
+  transp: { parede: .22, fach: .12, vidro: .08, vol: .13, aresta: .9 },   // paredes internas um pouco mais legíveis
   corte:  { parede: .95, fach: .35, vidro: .14, vol: .15, aresta: .85 },
 };
 const visual = { ...PRESETS.transp };
@@ -295,6 +295,7 @@ $("#planta2d").addEventListener("click", (e) => {
 function escreverVisual() {
   mat.parede.opacity = visual.parede; mat.parede.depthWrite = visual.parede > .85;
   mat.fachada.opacity = visual.fach; mat.fachada.depthWrite = visual.fach > .85;
+  mat.pedra.opacity = visual.fach; mat.pedra.depthWrite = visual.fach > .85;
   mat.brise.opacity = visual.fach; mat.brise.depthWrite = visual.fach > .85;   // brises somem junto com a fachada
   mat.vidro.opacity = visual.vidro;
   definirOpacidadeArestas(visual.aresta);

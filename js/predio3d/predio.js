@@ -12,7 +12,7 @@
 import * as THREE from "three";
 import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { RW, RD, COR, PAD, FH, WH, T, SALA_L, SALA_P, CORES_MODULO, porNumero } from "./config.js";
-import { mat, matStatus, matSelecao, geo, geoCaixa, geoArestas, matAresta, Lote, Pincel, OPC, matrizPosRot, sombraContato, pocaDeLuz } from "./recursos.js";
+import { mat, matStatus, matSelecao, geo, geoCaixa, geoArestas, matAresta, Lote, Pincel, OPC, matrizPosRot, sombraContato, pocaDeLuz, materialTexto, geoPlano } from "./recursos.js";
 import { criarPessoa } from "./pessoas.js";
 import { mobiliar } from "./mobilia.js";
 import { detalharEntorno, brises } from "./detalhes.js";
@@ -24,13 +24,15 @@ const matriz = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
 function fachada(lote, W, D, terreo) {
   const lado = (comprimento, x, z, rot) => {
     const p = new Pincel(lote, matrizPosRot(x, z, rot));
-    p.caixa(comprimento, .9, .14, mat.fachada, 0, .45, 0, OPC.casco);               // peitoril
+    const base = terreo ? mat.pedra : mat.fachada;                                  // térreo em granito, andares em painel claro
+    p.caixa(comprimento, .9, .14, base, 0, .45, 0, OPC.casco);                       // peitoril
     p.caixa(comprimento, .4, .14, mat.fachada, 0, WH - .2, 0, OPC.casco);            // verga
     p.caixa(comprimento, WH - 1.3, .05, mat.vidro, 0, .9 + (WH - 1.3) / 2, 0, OPC.translucido);
     p.caixa(comprimento, .05, .09, mat.estrutura, 0, .9 + (WH - 1.3) * .62, 0, OPC.casco);   // travessa do caixilho
     p.caixa(comprimento + .1, .06, .3, mat.estrutura, 0, .92, .1, OPC.casco);                 // pingadeira do peitoril
     const vaos = Math.max(2, Math.round(comprimento / RW));
     for (let i = 0; i <= vaos; i++) p.caixa(.1, WH, .18, mat.estrutura, -comprimento / 2 + (comprimento / vaos) * i, WH / 2, 0, OPC.casco);
+    for (let i = 0; i < vaos; i++) p.caixa(.04, WH - 1.3, .08, mat.estrutura, -comprimento / 2 + (comprimento / vaos) * (i + .5), .9 + (WH - 1.3) / 2, 0, OPC.casco);   // montante intermediário
   };
   lado(W, 0, D / 2, 0); lado(W, 0, -D / 2, 0);
   lado(D, W / 2, 0, Math.PI / 2); lado(D, -W / 2, 0, Math.PI / 2);
@@ -40,10 +42,29 @@ function fachada(lote, W, D, terreo) {
 }
 
 function entrada(p, D) {
-  p.caixa(4.4, .16, 2.2, mat.estrutura, 0, 2.75, D / 2 + 1.0, OPC.casco);          // marquise
-  for (const x of [-1.9, 1.9]) p.caixa(.16, 2.7, .16, mat.estrutura, x, 1.35, D / 2 + 1.95, OPC.casco);
-  p.caixa(4.6, .14, .6, mat.laje, 0, .07, D / 2 + .5, OPC.casco);                  // degraus
-  p.caixa(4.2, .28, .55, mat.laje, 0, .14, D / 2 + 1.05, OPC.casco);
+  const z0 = D / 2;
+  // pórtico: moldura escura que salta da fachada e marca a entrada principal de longe
+  for (const x of [-2.6, 2.6]) p.caixa(.5, 4.15, .9, mat.estrutura, x, 1.5, z0 + .45, OPC.casco);
+  p.caixa(5.7, .62, .9, mat.estrutura, 0, 3.55, z0 + .45, OPC.casco);
+  p.forma(geoPlano(4.9, .46), materialTexto("CATRACA INTELIGENTE  ·  BLOCO A", { tamanho: 76 }), matriz(0, 3.55, z0 + .91), OPC.mobilia);
+  p.caixa(4.4, .16, 2.2, mat.estrutura, 0, 2.75, z0 + 1.0, OPC.casco);             // marquise
+  for (const x of [-1.9, 1.9]) p.caixa(.16, 3.1, .16, mat.estrutura, x, 1.15, z0 + 1.95, OPC.casco);
+  // patamar no nível do térreo e dois degraus até a praça (y = -.57)
+  p.caixa(5.8, .57, 1.3, mat.laje, 0, -.285, z0 + .65, OPC.casco);
+  p.caixa(4.6, .38, .45, mat.laje, 0, -.38, z0 + 1.52, OPC.casco);
+  p.caixa(4.6, .19, .45, mat.laje, 0, -.475, z0 + 1.97, OPC.casco);
+  // rampa acessível (~9%) à direita da escada, com corrimão dos dois lados
+  const comp = 6.2, queda = .57, ang = Math.atan2(queda, comp), inclinado = Math.hypot(comp, queda);
+  const rampa = (w, h, material, dz, dy) => p.forma(geoCaixa(inclinado, h, w), material,
+    new THREE.Matrix4().makeRotationZ(-ang).setPosition(2.9 + comp / 2, -queda / 2 + dy, z0 + .65 + dz), OPC.casco);
+  rampa(1.3, .12, mat.laje, 0, -.06);
+  for (const dz of [-.62, .62]) {
+    rampa(.05, .05, mat.metal, dz, .86);                                                   // corrimão
+    for (const t of [0, .5, 1]) p.caixa(.05, .86, .05, mat.metal, 2.9 + comp * t, -queda * t + .43, z0 + .65 + dz, OPC.mobilia);
+  }
+  // placa de acessibilidade no pé da rampa
+  p.caixa(.06, 1.5, .06, mat.metal, 2.9 + comp + .5, -.57 + .75, z0 + 1.55, OPC.casco);
+  p.forma(geoPlano(.55, .55), materialTexto("♿", { largura: 256, altura: 256, tamanho: 190 }), matriz(2.9 + comp + .5, -.57 + 1.35, z0 + 1.59), OPC.mobilia);
   // porta dupla de vidro com caixilho
   p.caixa(2.2, .12, .12, mat.estrutura, 0, 2.36, D / 2 + .04, OPC.casco);
   for (const x of [-1.05, 0, 1.05]) p.caixa(.08, 2.3, .12, mat.estrutura, x, 1.15, D / 2 + .04, OPC.casco);
@@ -53,7 +74,7 @@ function entrada(p, D) {
   }
   p.caixa(4.0, .03, .16, mat.luzTeto, 0, 2.655, D / 2 + 1.0, OPC.mobilia);           // luz sob a marquise
   p.caixa(4.4, .2, .04, mat.faixa, 0, 2.75, D / 2 + 2.1, OPC.casco);                 // testeira azul da marquise
-  for (const x of [-2.95, 2.95]) {                                                   // vasos grandes ao lado da porta
+  for (const x of [-3.5]) {                                                          // vaso grande ao lado da escada (a rampa ocupa o outro lado)
     if (desenharModelo(p, "vaso", { x, z: D / 2 + 1.05, altura: 1.6 }, OPC.casco)) continue;
     p.caixa(.7, .62, .7, mat.vaso, x, .31, D / 2 + 1.05, OPC.casco);
     p.forma(geo.folhagemVaso, mat.planta, new THREE.Matrix4().makeScale(1.4, 1.6, 1.4).setPosition(x, -.45, D / 2 + 1.05), OPC.mobilia);
@@ -114,7 +135,12 @@ function criarAndar(pred, idx, andar, salas, { W, D, colunas }) {
                    fachada: new Lote(), paredes: new Lote(), luzes: new Lote() };
   const p = new Pincel(lotes.casco);
   p.caixa(W, .3, D, mat.laje, 0, -.15, 0, OPC.casco);                                            // laje
-  p.caixa(W + .06, .12, D + .06, mat.faixa, 0, -.12, 0, OPC.casco);                               // faixa de identidade na borda da laje
+  p.caixa(W + .46, .22, D + .46, mat.friso, 0, -.08, 0, OPC.casco);                               // friso: marca cada pavimento por fora
+  p.caixa(W + .48, .05, D + .48, mat.faixa, 0, -.215, 0, OPC.casco);                              // filete azul de identidade sob o friso
+  lotes.paredes.add(geoArestas(W, .3, D), matAresta(0x9fb3cf), matriz(0, -.15, 0), OPC.translucido);   // contorno da laje (lê o andar no translúcido)
+  // número do andar na quina da fachada (visível de quem chega pela frente/direita)
+  p.forma(geoPlano(1.1, .55), materialTexto(`${andar}º`, { largura: 256, altura: 128, tamanho: 92, fundo: "#2f3746" }),
+          new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(W / 2 + .19, WH * .72, D / 2 - .55), OPC.mobilia);
   p.caixa(W - 2 * PAD, .05, COR, mat.corredor, 0, .025, 0, OPC.mobilia);                          // piso do corredor
   p.caixa(1.0, 2.0, 1.4, mat.elev, -W / 2 + PAD + .6, 1.0, 0, OPC.casco);                         // elevador
   p.caixa(.05, 1.5, .8, mat.elevLuz, -W / 2 + PAD + 1.13, .9, 0, OPC.mobilia);
@@ -232,7 +258,7 @@ function criarEntorno(W, D) {
   let n = 0;
   for (const lado of [-1, 1]) {
     for (let x = -W / 2 + .8; x <= W / 2 - .8; x += 1.6) {
-      if (lado > 0 && Math.abs(x) < 3) continue;
+      if (lado > 0 && (Math.abs(x) < 3.2 || (x > 2.4 && x < 10.2))) continue;   // livre: escada e rampa
       const nomeArbusto = n % 3 === 0 ? "arbustoDetalhado" : "arbusto";
       if (desenharModelo(p, nomeArbusto, { x, y: -.6, z: lado * (D / 2 + 1.6), rot: n * 1.7, largura: 1.15 + (n++ % 3) * .15 }, OPC.mobilia)) continue;
       p.forma(geo.arbusto, mat.folhas[n++ % mat.folhas.length], matriz(x, -.6, lado * (D / 2 + 1.6)), OPC.mobilia);

@@ -16,10 +16,13 @@ export const M = (color, opcoes = {}) => new THREE.MeshStandardMaterial({ color,
 export const mat = {
   // transparentes: opacidade controlada pelo modo de visualização
   parede: M(0xf6f7fb, { transparent: true, opacity: .16, depthWrite: false }),
-  fachada: M(0xe6e9f1, { transparent: true, opacity: 1 }),
+  fachada: M(0xeceef2, { transparent: true, opacity: 1, roughness: .7 }),
+  pedra: M(0x7b766f, { transparent: true, opacity: 1, roughness: .85 }),        // base do térreo (granito): diferencia o pavimento
   vidro: M(0x7fb8ff, { transparent: true, opacity: .1, depthWrite: false, roughness: .05, metalness: .25 }),
   // estrutura
-  estrutura: M(0x3a4254, { roughness: .6 }), laje: M(0xc4c9d6, { roughness: .9 }), corredor: M(0xe3e7f1),
+  estrutura: M(0x2f3746, { roughness: .42, metalness: .55 }),                // alumínio anodizado: reflete de leve
+  friso: M(0xf2f1ec, { roughness: .8 }),                                       // friso de concreto claro em cada pavimento
+  laje: M(0xc4c9d6, { roughness: .9 }), corredor: M(0xe3e7f1),
   fundacao: M(0x8b93a6, { roughness: 1 }), telhado: M(0xaab1c2, { roughness: .95 }),
   // entorno
   praca: M(0xdfe3ea, { roughness: 1 }), caminho: M(0xcbd1de, { roughness: 1 }), poste: M(0x4b5368),
@@ -66,6 +69,32 @@ const decalque = { transparent: true, depthWrite: false, polygonOffset: true, po
 mat.sombraContato = new THREE.MeshBasicMaterial({ color: 0x0b1a12, alphaMap: radial, opacity: .42, ...decalque });
 /** Poça de luz amarelada dos postes (só aparece à noite, ver cena.aplicarTema). */
 mat.pocaLuz = new THREE.MeshBasicMaterial({ color: 0xffc977, alphaMap: radial, opacity: 0, blending: THREE.AdditiveBlending, ...decalque, visible: false });
+
+// ---------- placas com texto (nome do prédio, número do andar, sinalização) ----------
+const textos = new Map(), planos = new Map();
+/** Material com texto desenhado num canvas (em cache pelo conteúdo). Acende um pouco à noite (emissivo). */
+export function materialTexto(texto, { cor = "#ffffff", fundo = "#1a4be0", largura = 1024, altura = 160, tamanho = 84, peso = 600 } = {}) {
+  const chave = [texto, cor, fundo, largura, altura, tamanho, peso].join("|");
+  let m = textos.get(chave);
+  if (m) return m;
+  const c = document.createElement("canvas"); c.width = largura; c.height = altura;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = fundo; ctx.fillRect(0, 0, largura, altura);
+  ctx.fillStyle = cor; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.font = `${peso} ${tamanho}px Sora, Figtree, system-ui, sans-serif`;
+  ctx.fillText(texto, largura / 2, altura / 2 + 2, largura * .92);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  m = new THREE.MeshStandardMaterial({ map: t, roughness: .55, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .12 });
+  textos.set(chave, m);
+  return m;
+}
+/** Plano (de frente para +z) em cache pelo tamanho. */
+export function geoPlano(w, h) {
+  const k = `${w}|${h}`;
+  let g = planos.get(k);
+  if (!g) planos.set(k, (g = new THREE.PlaneGeometry(w, h)));
+  return g;
+}
 
 /** Piso da sala conforme o estado: 3 materiais para todas as salas. O brilho próprio evita que sombra/ACES "lavem" a cor. */
 export const matStatus = Object.fromEntries(
