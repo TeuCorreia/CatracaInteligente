@@ -34,7 +34,7 @@ let salaPendente = params.get("sala");       // sala a destacar quando os dados 
 const veioDoCadastro = params.has("nova");
 
 const estado = {
-  modo: "transp",                // "fora" | "transp" | "a<índice do andar>" (corte) | "planta" (2D)
+  modo: "transp",                // "fora" | "transp" | "separado" (andares afastados) | "a<índice do andar>" (corte) | "planta" (2D)
   selecionada: null, hover: null, assinaturaSel: null,
   filtro: { capMin: 0, andar: "", soLivres: false },
   brutas: [], salas: [], turmas: [], disciplinas: [], alunos: [], professores: new Map(), professoresLista: [], aulas: new Map(),
@@ -52,6 +52,10 @@ let alvo = { ...PRESETS.transp };
 let pickAtivos = [];
 
 const indiceCorte = () => (estado.modo.startsWith("a") ? Number(estado.modo.slice(1)) : null);
+const VAO_SEPARADO = 2.8;                                         // espaço extra entre andares no modo "Andares separados"
+const separado = () => estado.modo === "separado";
+/** Altura que a câmera/sombra precisam enquadrar (cresce com os andares separados). */
+const alturaVista = () => estado.pred.medidas.H + (separado() ? (estado.pred.pisos.length - 1) * VAO_SEPARADO : 0);
 const salaSelecionada = () => estado.pred?.salas.find((r) => r.s.id === estado.selecionada) ?? null;
 const aulasDa = (salaId) => estado.aulas.get(salaId) ?? [];
 
@@ -229,7 +233,7 @@ function atualizarSalas() {
   const iv = intervalo();
   const filtrando = filtroAtivo();
   // rótulos compactos: no translúcido com muitos andares, só o andar em foco mostra o rótulo completo
-  const compacto = estado.modo === "transp" && pred.pisos.length > 2;
+  const compacto = (estado.modo === "transp" || separado()) && pred.pisos.length > 2;
   const focoAndar = salaSelecionada()?.fl ?? pred.salas.find((r) => r.s.id === estado.hover)?.fl ?? null;
   estado.focoAndar = focoAndar;
   let total = 0;
@@ -318,6 +322,12 @@ function passoVisual(k) {
     fl.paredes.scale.y = fl.fach.scale.y = fl.esc;
     cena.atualizarSombra();                                       // a parede baixou/subiu: refaz a sombra estática
   }
+  for (const fl of estado.pred?.pisos ?? []) {                   // andares separados: cada um sobe/desce até sua altura
+    const d = fl.yAlvo - fl.grp.position.y;
+    if (Math.abs(d) < .001) continue;
+    fl.grp.position.y = Math.abs(d) < .01 ? fl.yAlvo : fl.grp.position.y + d * k;
+    cena.atualizarSombra();
+  }
 }
 
 /** Aplica o modo atual. `snap` pula as animações; `reenquadrar` move a câmera. */
@@ -325,6 +335,8 @@ function aplicarModo({ snap = false, reenquadrar = true } = {}) {
   const pred = estado.pred;
   const fora = estado.modo === "fora", planta = estado.modo === "planta", corte = indiceCorte();
   alvo = fora ? PRESETS.fora : corte === null ? PRESETS.transp : PRESETS.corte;
+  const { W, D } = pred.medidas;
+  cena.ajustarSombra(W, D, alturaVista());                        // a área da sombra acompanha os andares separados
   $("#planta2d").hidden = !planta;
   $("#labels").hidden = planta;            // o 3D fica pausado: seus rótulos não podem ficar "congelados" por cima
   $("#cena").classList.toggle("pausada", planta);
@@ -339,6 +351,7 @@ function aplicarModo({ snap = false, reenquadrar = true } = {}) {
     fl.grp.visible = corte === null || fl.idx <= corte;          // corte: mostra o prédio só até o andar escolhido
     fl.escAlvo = corte !== null && fl.idx === corte ? .5 : 1;    // e baixa as paredes desse andar
     fl.luzes.visible = fl.escAlvo === 1;                          // e esconde as luminárias do teto dele
+    fl.yAlvo = fl.idx * FH + (separado() ? fl.idx * VAO_SEPARADO : 0);
     const interativo = !fora && !planta && (corte === null || fl.idx === corte);   // só o andar cortado tem rótulos e cliques
     for (const r of fl.salas) {
       r.lab.visible = interativo;
@@ -358,7 +371,7 @@ function aplicarModo({ snap = false, reenquadrar = true } = {}) {
   }
   if (snap || reduzirMovimento) {
     Object.assign(visual, alvo); escreverVisual();
-    for (const fl of pred.pisos) { fl.esc = fl.escAlvo; fl.paredes.scale.y = fl.fach.scale.y = fl.esc; }
+    for (const fl of pred.pisos) { fl.esc = fl.escAlvo; fl.paredes.scale.y = fl.fach.scale.y = fl.esc; fl.grp.position.y = fl.yAlvo; }
   }
   atualizarSalas();
   cena.atualizarSombra();
@@ -369,7 +382,26 @@ function aplicarModo({ snap = false, reenquadrar = true } = {}) {
 let rota = null;
 function irPara(pos, alvoCam, animar = true) {
   if (!animar || reduzirMovimento) { camera.position.set(...pos); controles.target.set(...alvoCam); rota = null; return; }
-  rota = { pos: new THREE.Vector3(...pos), alvo: new THREE.Vector3(...alvoCam) };
+  // transição por tempo com aceleração e frenagem suaves (ease-in-out cúbico); a distância define a duração
+  const p1 = new THREE.Vector3(...pos), a1 = new THREE.Vector3(...alvoCam);
+  const dist = camera.position.distanceTo(p1) + controles.target.distanceTo(a1);
+  rota = { p0: camera.position.clone(), a0: controles.target.clone(), p1, a1, inicio: performance.now(), dur: THREE.MathUtils.clamp(500 + dist * 18, 650, 1500) };
+}
+const suave = (u) => (u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+function passoCamera() {
+  if (rota) {
+    const u = Math.min(1, (performance.now() - rota.inicio) / rota.dur), e = suave(u);
+    camera.position.lerpVectors(rota.p0, rota.p1, e); controles.target.lerpVectors(rota.a0, rota.a1, e);
+    if (u >= 1) rota = null;
+  }
+  // limite do arrasto: o centro da órbita não sai do campus (a câmera acompanha o mesmo ajuste)
+  const m = estado.pred?.medidas, t = controles.target;
+  if (!m) return;
+  const antes = t.clone();
+  t.x = THREE.MathUtils.clamp(t.x, -(m.W / 2 + 20), m.W / 2 + 20);
+  t.z = THREE.MathUtils.clamp(t.z, -(m.D / 2 + 22), m.D / 2 + 26);
+  t.y = THREE.MathUtils.clamp(t.y, -.5, alturaVista() + 6);
+  if (!t.equals(antes)) camera.position.add(t.clone().sub(antes));
 }
 controles.addEventListener("start", () => { rota = null; controles.autoRotate = false; });
 
@@ -377,7 +409,7 @@ controles.addEventListener("start", () => { rota = null; controles.autoRotate = 
 const recuo = () => Math.min(1.5, Math.max(1, 0.62 / camera.aspect));
 
 function vistaModo(animar = true) {
-  const { W, D, H } = estado.pred.medidas, d = Math.max(W, D * 1.2, H * 1.3, 14) * 1.5 * recuo();   // a altura também conta (prédios altos)
+  const { W, D } = estado.pred.medidas, H = alturaVista(), d = Math.max(W, D * 1.2, H * 1.3, 14) * 1.5 * recuo();   // a altura também conta (prédios altos)
   const corte = indiceCorte();
   if (corte !== null) { const y = corte * FH; return irPara([d * .35, y + d * .8, d * .72], [0, y, 0], animar); }
   const fora = estado.modo === "fora";
@@ -385,7 +417,10 @@ function vistaModo(animar = true) {
 }
 
 function focarSala(r) {
-  const c = r.centro, k = Math.sqrt(recuo());   // celular: um pouco mais longe para a sala inteira caber na largura
+  // posição ATUAL da sala (com andares separados ela não está mais onde foi construída)
+  const c = r.tile.getWorldPosition(new THREE.Vector3());
+  if (r.fl.yAlvo !== undefined) c.y += r.fl.yAlvo - r.fl.grp.position.y;   // durante a animação, mira onde o andar vai parar
+  const k = Math.sqrt(recuo());   // celular: um pouco mais longe para a sala inteira caber na largura
   irPara([c.x + 1.5 * k, c.y + 6.5 * k, c.z + 7.5 * k], [c.x, c.y + .8, c.z]);
 }
 
@@ -408,8 +443,16 @@ function fechar() {
   // celular: a gaveta recolhe ao fechar a sala; computador: fica como o usuário deixou
   abrirFolha(telaEstreita.matches ? false : !folha.classList.contains("recolhida"), "Encontrar sala");
 }
+/** Volta à vista inicial: fecha a sala aberta e reenquadra o prédio no modo atual (a planta 2D volta ao 3D). */
+function vistaInicial() {
+  if (estado.modo === "planta") { estado.modo = "transp"; aplicarModo({ reenquadrar: false }); }
+  if (estado.selecionada) fechar(); else if (estado.pred) vistaModo();
+}
+$("#vista-inicial")?.addEventListener("click", vistaInicial);
 addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) fechar();
+  if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+  if (e.key === "Escape") fechar();
+  if (e.key === "Home") { e.preventDefault(); vistaInicial(); }
 });
 
 const raio = new THREE.Raycaster(), mouse = new THREE.Vector2();
@@ -457,7 +500,9 @@ $("#modos").addEventListener("click", (e) => {
 // ======================= CONSTRUÇÃO / DADOS =======================
 function montarControles(pred) {
   $("#modos").innerHTML = [
-    `<button data-m="fora">Por fora</button>`, `<button data-m="transp">Translúcido</button>`, `<button data-m="planta">Planta 2D</button>`,
+    `<button data-m="fora">Por fora</button>`, `<button data-m="transp">Translúcido</button>`,
+    ...(pred.pisos.length > 1 ? [`<button data-m="separado" title="Afasta os andares para ver cada um">Andares separados</button>`] : []),
+    `<button data-m="planta">Planta 2D</button>`,
     `<span class="sep"></span>`,
     ...pred.andares.map((a, i) => `<button data-m="a${i}">${esc(andarNome(a))}</button>`),
   ].join("");
@@ -568,7 +613,7 @@ function animar() {
       estado.hover = a.sala?.s.id ?? null;
       tela.style.cursor = a.sala || a.predio ? "pointer" : "grab";
       // rótulos compactos acompanham o andar sob o cursor
-      if (pred.pisos.length > 2 && estado.modo === "transp" && (a.sala?.fl ?? estado.focoAndar) !== estado.focoAndar && !estado.selecionada) atualizarSalas();
+      if (pred.pisos.length > 2 && (estado.modo === "transp" || separado()) && (a.sala?.fl ?? estado.focoAndar) !== estado.focoAndar && !estado.selecionada) atualizarSalas();
     }
 
     if (!reduzirMovimento) {
@@ -599,10 +644,7 @@ function animar() {
     }
   }
 
-  if (rota) {
-    camera.position.lerp(rota.pos, .07); controles.target.lerp(rota.alvo, .09);
-    if (camera.position.distanceTo(rota.pos) < .05 && controles.target.distanceTo(rota.alvo) < .05) rota = null;
-  }
+  passoCamera();
   cena.desenhar();
 }
 mostrarPainel();
