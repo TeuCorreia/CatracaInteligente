@@ -6,7 +6,7 @@
 // grupos próprios, porque se movem (ver animarDetalhes).
 // ============================================================
 import * as THREE from "three";
-import { mat, geo, Lote, Pincel, OPC, matrizPosRot } from "./recursos.js";
+import { mat, geo, Lote, Pincel, OPC, matrizPosRot, sombraContato, pocaDeLuz } from "./recursos.js";
 import { desenharModelo, CARROS, ARVORES } from "./modelos.js";
 
 const COMPRIMENTO_CARRO = 3.1;   // carros prontos (Kenney) com o tamanho da vaga
@@ -17,6 +17,7 @@ const escala = (x, y, z, s) => new THREE.Matrix4().makeScale(s, s, s).setPositio
 
 /** Carro com a frente em +z, apoiado no chão local (y = 0). */
 function carro(p, cor, modelo) {
+  sombraContato(p, 0, .012, 0, 2.3, COMPRIMENTO_CARRO + .9);
   if (modelo && desenharModelo(p, modelo, { comprimento: COMPRIMENTO_CARRO }, OPC.casco)) return;
   const L = 2.0, W = .95;
   p.caixa(W, .4, L, cor, 0, .37, 0, OPC.casco);                          // carroceria
@@ -80,7 +81,8 @@ function bicicletario(p, x0, z) {
   }
 }
 
-function poste(p, x, z) {
+function poste(p, x, z, chao = CHAO + .045) {
+  pocaDeLuz(p, x, chao, z, 2.8);
   const m = m4(x, CHAO, z);
   p.forma(geo.poste, mat.poste, m, OPC.casco); p.forma(geo.lampada, mat.luz, m, OPC.mobilia);
 }
@@ -121,12 +123,13 @@ export function detalharEntorno(p, grp, W, D) {
   }
   for (let x = -132; x <= 132; x += 4.5) if (Math.abs(x) > 3.5) p.caixa(2.2, .01, .14, mat.faixaRua, x, CHAO + .055, zRua, OPC.mobilia);
   for (let i = -3; i <= 3; i++) p.caixa(.45, .01, 5.2, mat.faixaRua, i * .82, CHAO + .055, zRua, OPC.mobilia);
-  for (let x = -63; x <= 63; x += 14) if (Math.abs(x) > 4) poste(p, x, zRua - 3.9);
+  for (let x = -63; x <= 63; x += 14) if (Math.abs(x) > 4) poste(p, x, zRua - 3.9, CHAO + .085);   // poça de luz sobre a calçada
 
   // árvores do outro lado da rua (dão profundidade à cena)
   for (let i = 0; i < 16; i++) {
     const x = -46 + i * 6.1 + ((i * 17) % 5) * .4, z = zRua + 8 + ((i * 11) % 4) * 1.6, tam = .9 + ((i * 7) % 5) / 10;
     const nome = ARVORES[(i * 3 + 1) % ARVORES.length];
+    sombraContato(p, x, CHAO - .01, z, (nome.startsWith("pinheiro") ? 2.3 : 3.0) * tam);
     if (desenharModelo(p, nome, { x, y: CHAO - .02, z, rot: i * 2.1, altura: (nome.startsWith("pinheiro") ? 4.8 : 3.9) * tam }, OPC.casco)) continue;
     const m = new THREE.Matrix4().makeScale(tam, tam, tam).setPosition(x, CHAO - .02, z);
     p.forma(geo.troncoAlto, mat.tronco, m, OPC.casco);

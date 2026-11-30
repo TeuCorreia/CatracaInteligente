@@ -42,9 +42,9 @@ export function criarCena(contenedor, elementoRotulos) {
   const sol = new THREE.DirectionalLight(0xfff3df, 2.1);
   sol.position.set(18, 30, 16);
   sol.castShadow = true;
-  sol.shadow.mapSize.setScalar(toque ? 1024 : 2048);
-  Object.assign(sol.shadow.camera, { near: 1, far: 140 });
-  sol.shadow.bias = -0.0004; sol.shadow.radius = 4;
+  sol.shadow.mapSize.setScalar(toque ? 2048 : 4096);   // a sombra agora cobre praça, estacionamento e árvores
+  Object.assign(sol.shadow.camera, { near: 1, far: 220 });
+  sol.shadow.bias = -0.0005; sol.shadow.normalBias = 0.03;   // normalBias: sem "acne" nas faces chapadas dos modelos low-poly
   scene.add(hemi, sol, sol.target);
 
   const chao = new THREE.Mesh(new THREE.CircleGeometry(400, 90), new THREE.MeshStandardMaterial({ color: 0xcfe3cf, roughness: 1 }));
@@ -64,10 +64,13 @@ export function criarCena(contenedor, elementoRotulos) {
 
     /** Ajusta sol, sombra e limite de zoom ao tamanho do prédio (inclusive a altura). */
     ajustarSombra(largura, profundidade, altura) {
-      const ext = Math.max(largura, profundidade, altura) * 0.8 + 8;
-      sol.position.set(largura * 0.7, altura + 24 + ext * 0.3, profundidade * 0.6 + 10);
-      sol.target.position.set(0, altura / 2, 0);
-      Object.assign(sol.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, far: (altura + 60 + ext) * 2 });
+      // área da sombra: prédio + praça + estacionamento + árvores (a rua fica a ~24 m da fachada)
+      const ext = Math.max(largura / 2 + 30, profundidade / 2 + 34, altura + 12);
+      const alvo = new THREE.Vector3(0, 0, profundidade * .25);
+      sol.target.position.copy(alvo);
+      // sol de fim de tarde: mais baixo = sombras mais longas e desenhadas
+      sol.position.copy(alvo).addScaledVector(new THREE.Vector3(-.42, .72, .55).normalize(), 90 + altura);   // da frente-esquerda: sombras caem para o lado visível
+      Object.assign(sol.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, near: 1, far: 90 + altura + ext * 2 });
       sol.shadow.camera.updateProjectionMatrix();
       controles.maxDistance = Math.max(140, ext * 4);
     },
@@ -79,8 +82,8 @@ export function criarCena(contenedor, elementoRotulos) {
       scene.background = texturaCeu(topo, base);
       scene.fog = new THREE.Fog(new THREE.Color(base), 80, 200);
       document.body.style.background = base;
-      hemi.intensity = escuro ? 0.8 : 1.0; hemi.color.set(escuro ? 0x8aa0ff : 0xffffff);
-      sol.intensity = escuro ? 0.9 : 2.1; sol.color.set(escuro ? 0x9db4ff : 0xfff3df);
+      hemi.intensity = escuro ? 0.8 : 0.78;   // céu mais fraco que o sol: sombras com mais contraste hemi.color.set(escuro ? 0x8aa0ff : 0xffffff);
+      sol.intensity = escuro ? 0.9 : 2.5; sol.color.set(escuro ? 0x9db4ff : 0xfff3df);
       chao.material.color.set(escuro ? 0x15211b : 0xcfe3cf);
       mat.praca.color.set(escuro ? 0x2a3142 : 0xdfe3ea);
       mat.caminho.color.set(escuro ? 0x343c50 : 0xcbd1de);
@@ -94,6 +97,9 @@ export function criarCena(contenedor, elementoRotulos) {
       mat.antena.emissiveIntensity = escuro ? 2.2 : 0.8;
       mat.catraca.emissiveIntensity = escuro ? 1.6 : 0.9;
       mat.nuvem.color.set(escuro ? 0x2c3654 : 0xffffff);
+      // à noite: poças de luz dos postes acendem; as sombras de contato ficam mais leves (menos sol)
+      mat.pocaLuz.visible = escuro; mat.pocaLuz.opacity = escuro ? .6 : 0;
+      mat.sombraContato.opacity = escuro ? .26 : .42;
     },
 
     redimensionar() {

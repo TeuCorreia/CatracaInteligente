@@ -50,6 +50,23 @@ export const mat = {
   nuvem: M(0xffffff, { roughness: 1, flatShading: true, fog: false }),
 };
 
+/** Mancha radial (centro opaco → borda transparente), base das sombras de contato e das poças de luz. */
+function texturaRadial() {
+  const c = document.createElement("canvas"); c.width = c.height = 128;
+  const ctx = c.getContext("2d"), g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  // alphaMap lê o canal verde: o degradê vai em tons de cinza OPACOS (branco = visível, preto = transparente)
+  g.addColorStop(0, "#fff"); g.addColorStop(.4, "#9a9a9a"); g.addColorStop(.75, "#2a2a2a"); g.addColorStop(1, "#000");
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, 128, 128);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+const radial = texturaRadial();
+const decalque = { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 };
+/** Sombra suave "de contato" sob árvores, carros e bancos: assenta os objetos no chão (sem custo de luz). */
+mat.sombraContato = new THREE.MeshBasicMaterial({ color: 0x0b1a12, alphaMap: radial, opacity: .42, ...decalque });
+/** Poça de luz amarelada dos postes (só aparece à noite, ver cena.aplicarTema). */
+mat.pocaLuz = new THREE.MeshBasicMaterial({ color: 0xffc977, alphaMap: radial, opacity: 0, blending: THREE.AdditiveBlending, ...decalque, visible: false });
+
 /** Piso da sala conforme o estado: 3 materiais para todas as salas. O brilho próprio evita que sombra/ACES "lavem" a cor. */
 export const matStatus = Object.fromEntries(
   Object.entries(STATUS).map(([chave, s]) => [chave, M(s.hex, { roughness: .55, emissive: s.hex, emissiveIntensity: .3 })])
@@ -111,6 +128,7 @@ export const geo = {
   rodaBike: new THREE.TorusGeometry(.28, .025, 6, 16).rotateY(Math.PI / 2),
   nuvem: new THREE.SphereGeometry(1, 7, 5),
   lente: new THREE.CylinderGeometry(.07, .07, .12, 10).rotateX(Math.PI / 2),
+  disco: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),   // decalque no chão (sombra de contato / poça de luz)
 };
 
 // ---------- Lote: funde geometrias estáticas por material ----------
@@ -122,10 +140,11 @@ export const OPC = {
 };
 
 export class Lote {
-  constructor() { this.grupos = new Map(); }
+  /** `padrao`: sombra/recebe para o que for adicionado sem opções (ex.: móveis projetam sombra). */
+  constructor(padrao = OPC.mobilia) { this.grupos = new Map(); this.padrao = padrao; }
 
   /** Adiciona uma cópia da geometria já transformada por `matriz`. */
-  add(geometria, material, matriz, opcoes = OPC.mobilia) {
+  add(geometria, material, matriz, opcoes = this.padrao) {
     const chave = `${material.uuid}|${opcoes.sombra}|${opcoes.recebe}`;
     let grupo = this.grupos.get(chave);
     if (!grupo) this.grupos.set(chave, (grupo = { material, opcoes, geos: [] }));
@@ -162,6 +181,17 @@ export class Pincel {
   forma(geometria, material, matrizLocal, opcoes) {
     this.lote.add(geometria, material, matrizLocal.clone().premultiply(this.base), opcoes);
   }
+}
+
+const _escalaDecalque = new THREE.Vector3();
+/** Sombra de contato (oval suave) no chão, centrada em (x, z), com `largura` × `comprimento` e rotação em Y. */
+export function sombraContato(p, x, y, z, largura, comprimento = largura, rot = 0) {
+  const m = new THREE.Matrix4().makeRotationY(rot).scale(_escalaDecalque.set(largura, 1, comprimento)).setPosition(x, y, z);
+  p.forma(geo.disco, mat.sombraContato, m, OPC.translucido);
+}
+/** Poça de luz de um poste, de raio `r`, no chão. */
+export function pocaDeLuz(p, x, y, z, r = 2.6) {
+  p.forma(geo.disco, mat.pocaLuz, new THREE.Matrix4().makeScale(r * 2, 1, r * 2).setPosition(x, y, z), OPC.translucido);
 }
 
 /** Matriz de translação + rotação em Y (posição de uma sala/lado dentro do andar). */

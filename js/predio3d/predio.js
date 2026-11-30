@@ -12,7 +12,7 @@
 import * as THREE from "three";
 import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { RW, RD, COR, PAD, FH, WH, T, SALA_L, SALA_P, CORES_MODULO, porNumero } from "./config.js";
-import { mat, matStatus, matSelecao, geo, geoCaixa, geoArestas, matAresta, Lote, Pincel, OPC, matrizPosRot } from "./recursos.js";
+import { mat, matStatus, matSelecao, geo, geoCaixa, geoArestas, matAresta, Lote, Pincel, OPC, matrizPosRot, sombraContato, pocaDeLuz } from "./recursos.js";
 import { criarPessoa } from "./pessoas.js";
 import { mobiliar } from "./mobilia.js";
 import { detalharEntorno, brises } from "./detalhes.js";
@@ -110,7 +110,8 @@ function criarAndar(pred, idx, andar, salas, { W, D, colunas }) {
   grp.add(luzes);
   const fl = { idx, andar, grp, fach, paredes, luzes, salas: [], esc: 1, escAlvo: 1 };
 
-  const lotes = { casco: new Lote(), mobilia: new Lote(), fachada: new Lote(), paredes: new Lote(), luzes: new Lote() };
+  const lotes = { casco: new Lote(), mobilia: new Lote(OPC.casco),   // móveis: projetam e recebem sombra
+                   fachada: new Lote(), paredes: new Lote(), luzes: new Lote() };
   const p = new Pincel(lotes.casco);
   p.caixa(W, .3, D, mat.laje, 0, -.15, 0, OPC.casco);                                            // laje
   p.caixa(W + .06, .12, D + .06, mat.faixa, 0, -.12, 0, OPC.casco);                               // faixa de identidade na borda da laje
@@ -202,6 +203,7 @@ function criarEntorno(W, D) {
   for (const a of [-1, 1]) for (const b of [-1, 1]) {                                        // postes
     const m = matriz(a * (W / 2 + 3.2), -.6, b * (D / 2 + 3.2));
     p.forma(geo.poste, mat.poste, m, OPC.casco); p.forma(geo.lampada, mat.luz, m, chao);
+    pocaDeLuz(p, a * (W / 2 + 3.2), -.565, b * (D / 2 + 3.2), 3);
   }
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), esc = new THREE.Vector3();
   const eixoY = new THREE.Vector3(0, 1, 0);
@@ -211,6 +213,7 @@ function criarEntorno(W, D) {
     if (!animados.zonaLivre(pos.x, pos.z)) continue;                                         // não bloqueia caminho, estacionamento e rua
     // modelo pronto (Kenney): pinheiros um pouco mais altos que as frondosas
     const nome = ARVORES[(i * 5) % ARVORES.length];
+    sombraContato(p, pos.x, -.6, pos.z, (nome.startsWith("pinheiro") ? 2.2 : 2.9) * tam);
     if (desenharModelo(p, nome, { x: pos.x, y: pos.y, z: pos.z, rot: i * 1.3, altura: (nome.startsWith("pinheiro") ? 4.6 : 3.7) * tam }, OPC.casco)) continue;
     m.compose(pos, q.setFromAxisAngle(eixoY, i * 1.3), esc.setScalar(tam));
     const folha = mat.folhas[i % mat.folhas.length];
@@ -234,10 +237,12 @@ function criarEntorno(W, D) {
       p.forma(geo.arbusto, mat.folhas[n++ % mat.folhas.length], matriz(x, -.6, lado * (D / 2 + 1.6)), OPC.mobilia);
     }
   }
+  sombraContato(p, 0, -.565, 0, W + 4, D + 4);                                              // base do prédio "assentada" na praça
   // bancos de praça ao longo do caminho
   for (const lado of [-1, 1]) {
     for (const z of [D / 2 + 6, D / 2 + 11]) {
       const x = lado * 2.6;
+      sombraContato(p, x, -.56, z, 1.0, 2.2);
       p.caixa(.5, .06, 1.6, mat.madeira, x, -.15, z, OPC.casco);                              // assento
       p.caixa(.08, .45, 1.6, mat.madeira, x + lado * .24, .05, z, OPC.casco);                 // encosto
       for (const dz of [-.65, .65]) p.caixa(.45, .42, .06, mat.estrutura, x, -.39, z + dz, OPC.casco);
