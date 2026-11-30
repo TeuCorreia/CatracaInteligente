@@ -18,23 +18,33 @@ import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { mat } from "./recursos.js";
 
-// Céu em quatro faixas: zênite → meio → horizonte com névoa (profundidade atmosférica)
+// Céu: zênite → meio → horizonte. O horizonte é a MESMA cor da névoa: chão e céu se fundem sem faixa.
 const CEU = {
-  claro:  { faixas: ["#5d93d6", "#8fb9e8", "#cfe0ef", "#e9eef0"], neblina: 0xe4eaee },
-  escuro: { faixas: ["#03060f", "#0a1228", "#16213d", "#212c47"], neblina: 0x1b2540 },
+  claro:  { zenite: 0x4d84cc, meio: 0x92bce6, horizonte: 0xdde6ec },
+  escuro: { zenite: 0x02040b, meio: 0x0b1430, horizonte: 0x1b2540 },
 };
 const NIVEIS = ["baixa", "media", "alta"];
 
-function texturaCeu(faixas) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 2; canvas.height = 512;
-  const ctx = canvas.getContext("2d");
-  const grad = ctx.createLinearGradient(0, 0, 0, 512);
-  grad.addColorStop(0, faixas[0]); grad.addColorStop(.38, faixas[1]); grad.addColorStop(.72, faixas[2]); grad.addColorStop(1, faixas[3]);
-  ctx.fillStyle = grad; ctx.fillRect(0, 0, 2, 512);
-  const t = new THREE.CanvasTexture(canvas);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+/** Cúpula de céu presa à câmera, com degradê pela altura da direção de vista (não pela tela). */
+function criarCupula() {
+  const material = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
+    uniforms: { zenite: { value: new THREE.Color() }, meio: { value: new THREE.Color() }, horizonte: { value: new THREE.Color() } },
+    vertexShader: `varying vec3 vDir;
+      void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform vec3 zenite; uniform vec3 meio; uniform vec3 horizonte; varying vec3 vDir;
+      void main() {
+        float h = clamp(vDir.y, 0.0, 1.0);
+        vec3 c = mix(horizonte, meio, smoothstep(0.0, 0.22, h));
+        c = mix(c, zenite, smoothstep(0.22, 0.85, h));
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  const cupula = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), material);
+  cupula.frustumCulled = false; cupula.renderOrder = -10; cupula.userData.semAO = true;
+  return cupula;
 }
 
 /** GTAO que ignora o que é translúcido (paredes no modo translúcido, vidro, decalques) e o que é invisível. */
@@ -91,6 +101,9 @@ export function criarCena(contenedor, elementoRotulos) {
   sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.035;     // normalBias: sem "acne" nas faces chapadas dos modelos low-poly
   sol.shadow.radius = 3;
   scene.add(hemi, sol, sol.target);
+
+  const cupula = criarCupula();
+  scene.add(cupula);
 
   const chao = new THREE.Mesh(new THREE.CircleGeometry(420, 96), new THREE.MeshStandardMaterial({ color: 0xc9dcc4, roughness: 1 }));
   chao.rotation.x = -Math.PI / 2; chao.position.y = -0.62; chao.receiveShadow = true;
@@ -173,10 +186,11 @@ export function criarCena(contenedor, elementoRotulos) {
     /** Dia/noite: céu, névoa, luzes, reflexos e materiais que acendem à noite. */
     aplicarTema(escuro) {
       const c = escuro ? CEU.escuro : CEU.claro;
-      scene.background?.dispose();
-      scene.background = texturaCeu(c.faixas);
-      scene.fog = new THREE.FogExp2(c.neblina, escuro ? .0062 : .0042);   // névoa exponencial: a cidade some aos poucos
-      document.body.style.background = c.faixas[3];
+      const u = cupula.material.uniforms;
+      u.zenite.value.set(c.zenite); u.meio.value.set(c.meio); u.horizonte.value.set(c.horizonte);
+      scene.background = new THREE.Color(c.horizonte);
+      scene.fog = new THREE.FogExp2(c.horizonte, escuro ? .0062 : .0042);   // névoa exponencial com a cor do horizonte
+      document.body.style.background = `#${new THREE.Color(c.horizonte).getHexString()}`;
       scene.environment = ambiente;
       hemi.intensity = escuro ? .32 : .5; hemi.color.set(escuro ? 0x8fa2e0 : 0xdfeaff); hemi.groundColor.set(escuro ? 0x1a2030 : 0x8f9a86);
       sol.intensity = escuro ? .55 : 2.7; sol.color.set(escuro ? 0x9db4ff : 0xfff1dc);
@@ -220,6 +234,7 @@ export function criarCena(contenedor, elementoRotulos) {
     iniciar() { aplicarNivel(); },
 
     desenhar() {
+      cupula.position.copy(camera.position);                          // o céu acompanha a câmera (nunca chega perto)
       if (desloc !== deslocAlvo) {
         desloc = Math.abs(deslocAlvo - desloc) < 1 ? deslocAlvo : desloc + (deslocAlvo - desloc) * 0.18;
         aplicarDeslocamento();

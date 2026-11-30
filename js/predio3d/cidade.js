@@ -1,7 +1,7 @@
 // ============================================================
 // PRÉDIO 3D — a cidade em volta do campus
 // Ruas (atrás e dos lados), casas com cerca e jardineira, lojas nas esquinas,
-// um horizonte de prédios ao fundo, carros e pedestres andando nas calçadas.
+// árvores e morros no horizonte, carros e pedestres andando nas calçadas.
 // Tudo o que é parado vai para o Lote do entorno (poucas malhas, uma por
 // textura); carros e pessoas são grupos próprios porque se movem.
 // Modelos: Kenney City Kit Suburban/Commercial (CC0). Sem os modelos, as
@@ -9,12 +9,16 @@
 // ============================================================
 import * as THREE from "three";
 import { mat, Lote, Pincel, OPC, sombraContato, pocaDeLuz, geo } from "./recursos.js";
-import { desenharModelo, tamanhoModelo, CASAS, PREDIOS, TORRES, FUNDO, ARVORES } from "./modelos.js";
+import { desenharModelo, tamanhoModelo, CASAS, PREDIOS, ARVORES } from "./modelos.js";
 import { criarPessoa, balancar } from "./pessoas.js";
 
 const CHAO = -.6;
 const m4 = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
-const toque = matchMedia("(pointer: coarse)").matches;   // celular: menos pedestres (cada pessoa são ~10 malhas)
+const toque = matchMedia("(pointer: coarse)").matches;
+// morros do horizonte: meia-esfera achatada, facetada (combina com o low-poly); sem sombra
+const geoMorro = new THREE.SphereGeometry(1, 12, 4, 0, Math.PI * 2, 0, Math.PI / 2);
+const matMorro = new THREE.MeshStandardMaterial({ color: 0x7d9c77, roughness: 1, flatShading: true });
+const SEM_SOMBRA = { sombra: false, recebe: false };   // celular: menos pedestres (cada pessoa são ~10 malhas)
 
 /** Poste com poça de luz (à noite). */
 function poste(p, x, z, y = CHAO + .085) {
@@ -135,16 +139,21 @@ export function criarCidade(p, grp, W, D, zRua) {
       if (k % 2 === 0) desenharModelo(p, "guardaSol", { x: s * x + 2.5, y: CHAO + .06, z: zRua - 5.6, altura: 2.4 }, OPC.mobilia);
     }
   }
-  // ---------- horizonte: prédios baixos de pouco detalhe e algumas torres, bem ao fundo ----------
-  const horizonte = (x, z, k) => {
-    const torre = k % 13 === 0;
-    const nome = torre ? TORRES[(k / 13) % TORRES.length] : FUNDO[k % FUNDO.length];
-    desenharModelo(p, nome, { x, y: CHAO - .02, z, rot: (k % 4) * Math.PI / 2, altura: torre ? 20 + (k % 3) * 4 : 7 + (k % 5) * 2.2 }, OPC.mobilia);
-  };
-  // longe das casas (pano de fundo): a névoa suaviza e o centro da cena continua sendo o campus
-  let k = 0;
-  for (let x = -120; x <= 120; x += 14) { horizonte(x, zRua + 58 + (k % 3) * 5, k++); horizonte(x + 7, zTras - 58 - (k % 3) * 5, k++); }
-  for (const s of [-1, 1]) for (let z = zTras - 36; z <= zRua + 36; z += 14) horizonte(s * (xLado + 58 + (k % 3) * 5), z, k++);
+  // ---------- pano de fundo: cinturão de árvores e morros distantes (a névoa transforma em silhueta) ----------
+  for (let i = 0; i < 120; i++) {
+    const ang = (i / 120) * Math.PI * 2 + Math.sin(i * 12.9) * .02;
+    const raio = 92 + ((i * 37) % 23);
+    const x = Math.cos(ang) * raio * 1.15, z = Math.sin(ang) * raio;
+    const nome = ARVORES[(i * 7) % ARVORES.length], tam = 1 + ((i * 13) % 7) / 10;
+    desenharModelo(p, nome, { x, y: CHAO - .02, z, rot: i * 2.3, altura: (nome.startsWith("pinheiro") ? 6 : 5) * tam }, OPC.mobilia);
+  }
+  for (let i = 0; i < 18; i++) {
+    const ang = (i / 18) * Math.PI * 2 + .17, raio = 175 + (i % 4) * 18;
+    // colinas baixas e largas (relevo distante), não cúpulas: altura pequena perto da largura
+    const m = new THREE.Matrix4().makeRotationY(-ang + (i % 3) * .4).scale(new THREE.Vector3(70 + (i % 3) * 22, 5 + (i % 4) * 2.2, 36 + (i % 2) * 14))
+      .setPosition(Math.cos(ang) * raio * 1.1, CHAO - 1.2, Math.sin(ang) * raio);
+    p.forma(geoMorro, matMorro, m, SEM_SOMBRA);
+  }
 
   // ---------- carros andando nas ruas novas ----------
   const carros = [

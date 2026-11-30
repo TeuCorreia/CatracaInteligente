@@ -34,14 +34,11 @@ const ARQUIVOS = {
   ...Object.fromEntries("abcdefghklpt".split("").map((l) => [`casa-${l}`, `casas/casa-${l}.glb`])),
   cerca: "casas/cerca.glb", jardineira: "casas/jardineira.glb",
   ...Object.fromEntries("abcdefghi".split("").map((l) => [`predio-${l}`, `comercio/predio-${l}.glb`])),
-  ...Object.fromEntries("abce".split("").map((l) => [`torre-${l}`, `comercio/torre-${l}.glb`])),
-  ...Object.fromEntries("abcdefgh".split("").map((l) => [`fundo-${l}`, `comercio/fundo-${l}.glb`])),
-  "fundo-largo-a": "comercio/fundo-largo-a.glb", "fundo-largo-b": "comercio/fundo-largo-b.glb", guardaSol: "comercio/guarda-sol.glb",
+  guardaSol: "comercio/guarda-sol.glb",
 };
 export const CASAS = "abcdefghklpt".split("").map((l) => `casa-${l}`);
 export const PREDIOS = "abcdefghi".split("").map((l) => `predio-${l}`);
-export const TORRES = "abce".split("").map((l) => `torre-${l}`);
-export const FUNDO = [..."abcdefgh".split("").map((l) => `fundo-${l}`), "fundo-largo-a", "fundo-largo-b"];
+
 export const CARROS = ["sedan", "suv", "taxi", "van", "hatch", "sedanEsporte", "suvLuxo", "entrega", "policia"];
 export const ARVORES = ["arvore", "carvalho", "arvoreDetalhada", "arvoreGorda", "arvoreCone", "pinheiro", "pinheiro2", "pinheiroAlto", "arvoreSimples"];
 

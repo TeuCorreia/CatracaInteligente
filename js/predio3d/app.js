@@ -399,6 +399,9 @@ function passoCamera() {
     camera.position.lerpVectors(rota.p0, rota.p1, e); controles.target.lerpVectors(rota.a0, rota.a1, e);
     if (u >= 1) rota = null;
   }
+  // quanto mais longe, mais alto o ângulo mínimo: de longe a câmera olha de cima e as casas vizinhas não tapam o prédio
+  const dist = camera.position.distanceTo(controles.target);
+  controles.maxPolarAngle = THREE.MathUtils.lerp(1.38, 1.08, THREE.MathUtils.clamp((dist - 35) / 55, 0, 1));
   // limite do arrasto: o centro da órbita não sai do campus (a câmera acompanha o mesmo ajuste)
   const m = estado.pred?.medidas, t = controles.target;
   if (!m) return;
