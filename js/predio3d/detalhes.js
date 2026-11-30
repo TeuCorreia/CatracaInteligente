@@ -7,13 +7,17 @@
 // ============================================================
 import * as THREE from "three";
 import { mat, geo, Lote, Pincel, OPC, matrizPosRot } from "./recursos.js";
+import { desenharModelo, CARROS, ARVORES } from "./modelos.js";
+
+const COMPRIMENTO_CARRO = 3.1;   // carros prontos (Kenney) com o tamanho da vaga
 
 const CHAO = -.6;   // altura do topo do gramado/praça
 const m4 = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
 const escala = (x, y, z, s) => new THREE.Matrix4().makeScale(s, s, s).setPosition(x, y, z);
 
 /** Carro com a frente em +z, apoiado no chão local (y = 0). */
-function carro(p, cor) {
+function carro(p, cor, modelo) {
+  if (modelo && desenharModelo(p, modelo, { comprimento: COMPRIMENTO_CARRO }, OPC.casco)) return;
   const L = 2.0, W = .95;
   p.caixa(W, .4, L, cor, 0, .37, 0, OPC.casco);                          // carroceria
   p.caixa(W - .12, .34, L * .5, mat.vidroCarro, 0, .74, -.1, OPC.casco);   // cabine com vidros
@@ -46,8 +50,10 @@ function canteiro(p, x, z, semente) {
   p.forma(geo.canteiro, mat.laje, m4(x, CHAO, z), OPC.casco);
   p.forma(geo.terraCanteiro, mat.terra, m4(x, CHAO, z), OPC.mobilia);
   p.forma(geo.arbusto, mat.folhas[semente % mat.folhas.length], escala(x, CHAO + .28, z, 1.1), OPC.mobilia);
+  const FLORES = ["florVermelha", "florAmarela", "florRoxa", "capim"];
   for (let i = 0; i < 16; i++) {                                   // flores em espiral (determinístico)
     const a = i * 2.399 + semente, r = .45 + (i % 4) * .17;
+    if (desenharModelo(p, FLORES[(i + semente) % FLORES.length], { x: x + Math.cos(a) * r, y: CHAO + .3, z: z + Math.sin(a) * r, rot: a, altura: .42 + (i % 3) * .08 }, OPC.mobilia)) continue;
     p.forma(geo.flor, mat.flores[(i + semente) % mat.flores.length], m4(x + Math.cos(a) * r, CHAO + .36, z + Math.sin(a) * r), OPC.mobilia);
   }
 }
@@ -102,7 +108,8 @@ export function detalharEntorno(p, grp, W, D) {
     for (let k = 0; k < vagas; k++) {
       if ((k * 7 + (lado > 0 ? 3 : 0)) % 5 === 1) continue;          // algumas vagas vazias
       const x = x0 + lado * (1.3 + k * 2.6);
-      carro(new Pincel(p.lote, matrizPosRot(x, zEst - .9, Math.PI).premultiply(m4(0, CHAO + .06, 0))), mat.carros[(k * 3 + (lado > 0 ? 1 : 0)) % mat.carros.length]);
+      carro(new Pincel(p.lote, matrizPosRot(x, zEst - .9, Math.PI).premultiply(m4(0, CHAO + .06, 0))), mat.carros[(k * 3 + (lado > 0 ? 1 : 0)) % mat.carros.length],
+            CARROS.slice(0, 7)[(k * 3 + (lado > 0 ? 2 : 0)) % 7]);
     }
   }
 
@@ -119,6 +126,8 @@ export function detalharEntorno(p, grp, W, D) {
   // árvores do outro lado da rua (dão profundidade à cena)
   for (let i = 0; i < 16; i++) {
     const x = -46 + i * 6.1 + ((i * 17) % 5) * .4, z = zRua + 8 + ((i * 11) % 4) * 1.6, tam = .9 + ((i * 7) % 5) / 10;
+    const nome = ARVORES[(i * 3 + 1) % ARVORES.length];
+    if (desenharModelo(p, nome, { x, y: CHAO - .02, z, rot: i * 2.1, altura: (nome.startsWith("pinheiro") ? 4.8 : 3.9) * tam }, OPC.casco)) continue;
     const m = new THREE.Matrix4().makeScale(tam, tam, tam).setPosition(x, CHAO - .02, z);
     p.forma(geo.troncoAlto, mat.tronco, m, OPC.casco);
     p.forma(geo.copaRedonda, mat.folhas[i % mat.folhas.length], m, OPC.casco);
@@ -129,7 +138,7 @@ export function detalharEntorno(p, grp, W, D) {
   const carros = [];
   for (let i = 0; i < 4; i++) {
     const dir = i % 2 ? -1 : 1, lote = new Lote(), g = new THREE.Group();
-    carro(new Pincel(lote), mat.carros[(i * 2 + 1) % mat.carros.length]);
+    carro(new Pincel(lote), mat.carros[(i * 2 + 1) % mat.carros.length], ["taxi", "suv", "entrega", "sedanEsporte"][i]);
     lote.construir(g);
     g.rotation.y = dir * Math.PI / 2;
     g.position.set(-70 + i * 37, CHAO + .05, zRua + dir * 1.5);
@@ -155,6 +164,15 @@ export function detalharEntorno(p, grp, W, D) {
 
   // onde NÃO plantar as árvores do anel (estacionamento, rua e caminho)
   const zonaLivre = (x, z) => !(z > frente + 9.5 && z < zRua + 5) && !(Math.abs(x) < 3 && z > 0);
+
+  // gramado com tufos de capim, pedrinhas e flores soltas (fora da praça, do caminho e da rua)
+  for (let i = 0; i < 70; i++) {
+    const ang = i * 2.399 + .7, r = 1 + ((i * 37) % 17);
+    const x = Math.cos(ang) * (W / 2 + 4.8 + r), z = Math.sin(ang) * (D / 2 + 4.8 + r * .8);
+    if (!zonaLivre(x, z) || (z > frente && z < zRua + 5 && Math.abs(x) < W / 2 + 24)) continue;
+    const nome = i % 7 === 0 ? "pedra" : i % 11 === 0 ? "pedraChata" : i % 5 === 0 ? "florAmarela" : i % 6 === 0 ? "florVermelha" : "capim";
+    desenharModelo(p, nome, { x, y: CHAO - .02, z, rot: i * 1.9, altura: nome.startsWith("pedra") ? .35 : .5 + (i % 3) * .1 }, OPC.mobilia);
+  }
   return { carros, nuvens, zonaLivre };
 }
 

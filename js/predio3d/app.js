@@ -19,6 +19,7 @@ import { criarPessoa, balancar } from "./pessoas.js";
 import { criarCena } from "./cena.js";
 import { criarPredio, descartarPredio } from "./predio.js";
 import { animarDetalhes } from "./detalhes.js";
+import { carregarModelos } from "./modelos.js";
 import { criarPainel } from "./painel.js";
 
 const $ = (seletor) => document.querySelector(seletor);
@@ -335,6 +336,7 @@ function aplicarModo({ snap = false, reenquadrar = true } = {}) {
   for (const fl of pred.pisos) {
     fl.grp.visible = corte === null || fl.idx <= corte;          // corte: mostra o prédio só até o andar escolhido
     fl.escAlvo = corte !== null && fl.idx === corte ? .5 : 1;    // e baixa as paredes desse andar
+    fl.luzes.visible = fl.escAlvo === 1;                          // e esconde as luminárias do teto dele
     const interativo = !fora && !planta && (corte === null || fl.idx === corte);   // só o andar cortado tem rótulos e cliques
     for (const r of fl.salas) {
       r.lab.visible = interativo;
@@ -500,6 +502,10 @@ function reconstruir(brutas) {
 }
 
 const aoFalhar = (texto) => (erro) => { console.error(erro); $("#stats").textContent = "erro ao carregar"; painel.mostrarErro(texto); };
+
+// modelos prontos (árvores, carros, móveis) antes de montar o prédio; o que falhar usa a versão desenhada no código
+$("#stats").textContent = "carregando modelos…";
+await carregarModelos();
 
 escutarSalas((brutas) => {
   reconstruir(brutas);

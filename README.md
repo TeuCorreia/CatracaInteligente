@@ -185,3 +185,10 @@ Regras recomendadas (Firebase → Realtime Database → Regras), senão as consu
 { "rules": { "alunos": { ".indexOn": ["matricula", "faceId"] }, "turmas": { ".indexOn": ["data"] } } }
 ```
 (mantenha as demais regras; o site faz fallback sem o índice, mas o firmware deve usá-lo.)
+
+## Modelos 3D (créditos)
+
+Árvores, arbustos, flores, carros e móveis do prédio 3D são modelos low-poly do **Kenney** (www.kenney.nl),
+licença **CC0** (domínio público): *Nature Kit*, *Car Kit* e *Furniture Kit*. Ficam em `assets/modelos/`
+(licença em `assets/modelos/LICENSE-Kenney.txt`) e são carregados por `js/predio3d/modelos.js`.
+Se algum arquivo não carregar, o prédio usa a versão desenhada no código (plano B).

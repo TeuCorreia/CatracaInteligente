@@ -16,6 +16,7 @@ import { mat, matStatus, matSelecao, geo, geoCaixa, geoArestas, matAresta, Lote,
 import { criarPessoa } from "./pessoas.js";
 import { mobiliar } from "./mobilia.js";
 import { detalharEntorno, brises } from "./detalhes.js";
+import { desenharModelo, ARVORES } from "./modelos.js";
 
 const matriz = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
 
@@ -53,6 +54,7 @@ function entrada(p, D) {
   p.caixa(4.0, .03, .16, mat.luzTeto, 0, 2.655, D / 2 + 1.0, OPC.mobilia);           // luz sob a marquise
   p.caixa(4.4, .2, .04, mat.faixa, 0, 2.75, D / 2 + 2.1, OPC.casco);                 // testeira azul da marquise
   for (const x of [-2.95, 2.95]) {                                                   // vasos grandes ao lado da porta
+    if (desenharModelo(p, "vaso", { x, z: D / 2 + 1.05, altura: 1.6 }, OPC.casco)) continue;
     p.caixa(.7, .62, .7, mat.vaso, x, .31, D / 2 + 1.05, OPC.casco);
     p.forma(geo.folhagemVaso, mat.planta, new THREE.Matrix4().makeScale(1.4, 1.6, 1.4).setPosition(x, -.45, D / 2 + 1.05), OPC.mobilia);
   }
@@ -70,7 +72,8 @@ function criarSala(pred, fl, sala, { cx, cz, rot }, lotes) {
   w(-(porta / 2 + trecho / 2), WH / 2, SALA_P / 2 - e / 2, trecho, WH, e);
   w(porta / 2 + trecho / 2, WH / 2, SALA_P / 2 - e / 2, trecho, WH, e);
   w(0, WH - .45, SALA_P / 2 - e / 2, porta, .9, e);
-  for (const z of [-.8, .8]) parede.caixa(1.5, .05, .32, mat.luzTeto, 0, WH - .05, z, OPC.translucido);   // luminárias da sala
+  const teto = new Pincel(lotes.luzes, base);
+  for (const z of [-.8, .8]) teto.caixa(1.5, .05, .32, mat.luzTeto, 0, WH - .05, z, OPC.translucido);   // luminárias da sala
   lotes.paredes.add(geoArestas(SALA_L, WH, SALA_P), matAresta(pred.corDe(sala.modulo)),
     matriz(0, WH / 2, 0).premultiply(base), OPC.translucido);                        // contorno colorido do módulo
 
@@ -103,9 +106,11 @@ function criarAndar(pred, idx, andar, salas, { W, D, colunas }) {
   const grp = new THREE.Group(); grp.position.y = idx * FH;
   const fach = new THREE.Group(), paredes = new THREE.Group();   // estes dois "baixam" no corte por andar
   grp.add(fach, paredes);
-  const fl = { idx, andar, grp, fach, paredes, salas: [], esc: 1, escAlvo: 1 };
+  const luzes = new THREE.Group();                               // luminárias do teto: somem no corte (não ficam flutuando)
+  grp.add(luzes);
+  const fl = { idx, andar, grp, fach, paredes, luzes, salas: [], esc: 1, escAlvo: 1 };
 
-  const lotes = { casco: new Lote(), mobilia: new Lote(), fachada: new Lote(), paredes: new Lote() };
+  const lotes = { casco: new Lote(), mobilia: new Lote(), fachada: new Lote(), paredes: new Lote(), luzes: new Lote() };
   const p = new Pincel(lotes.casco);
   p.caixa(W, .3, D, mat.laje, 0, -.15, 0, OPC.casco);                                            // laje
   p.caixa(W + .06, .12, D + .06, mat.faixa, 0, -.12, 0, OPC.casco);                               // faixa de identidade na borda da laje
@@ -114,12 +119,15 @@ function criarAndar(pred, idx, andar, salas, { W, D, colunas }) {
   p.caixa(.05, 1.5, .8, mat.elevLuz, -W / 2 + PAD + 1.13, .9, 0, OPC.mobilia);
   for (const lado of [-1, 1]) {                                                                    // vasos
     const x = W / 2 - PAD - .6;
+    if (desenharModelo(p, "vaso", { x, z: lado * .75, altura: 1.25, rot: lado }, OPC.mobilia)) continue;
     p.caixa(.42, .5, .42, mat.vaso, x, .25, lado * .8, OPC.mobilia);
     p.forma(geo.folhagemVaso, mat.planta, matriz(x, 0, lado * .8), OPC.mobilia);
   }
+  desenharModelo(p, "lixeira", { x: -W / 2 + PAD + 1.6, z: .75, altura: .7 }, OPC.mobilia);           // lixeira perto do elevador
+  desenharModelo(p, "banco", { x: W / 2 - PAD - 2.2, z: -.82, largura: 1.3 }, OPC.mobilia);          // banco de espera no corredor
   if (idx === 0) entrada(p, D);
   fachada(lotes.fachada, W, D, idx === 0);
-  const teto = new Pincel(lotes.paredes);                                                          // luminárias do corredor
+  const teto = new Pincel(lotes.luzes);                                                          // luminárias do corredor
   for (let x = -W / 2 + PAD + 2.2; x < W / 2 - PAD - 1; x += 2.2) teto.caixa(.95, .05, .3, mat.luzTeto, x, WH - .05, 0, OPC.translucido);
 
   salas.forEach((sala, i) => {                // ordem no corredor: pares/ímpares em lados opostos
@@ -131,7 +139,7 @@ function criarAndar(pred, idx, andar, salas, { W, D, colunas }) {
     }, lotes);
   });
 
-  lotes.casco.construir(grp); lotes.mobilia.construir(grp);
+  lotes.casco.construir(grp); lotes.mobilia.construir(grp); lotes.luzes.construir(luzes);
   lotes.fachada.construir(fach); lotes.paredes.construir(paredes);
 
   const hit = new THREE.Mesh(geoCaixa(W, WH, D), mat.oculto);   // alvo de clique na visão "por fora"
@@ -201,6 +209,9 @@ function criarEntorno(W, D) {
     const ang = i * 2.399, k = 3 + ((i * 7) % 9), tam = .8 + ((i * 13) % 7) / 10;
     pos.set(Math.cos(ang) * (W / 2 + 5 + k), -.62, Math.sin(ang) * (D / 2 + 5 + k));
     if (!animados.zonaLivre(pos.x, pos.z)) continue;                                         // não bloqueia caminho, estacionamento e rua
+    // modelo pronto (Kenney): pinheiros um pouco mais altos que as frondosas
+    const nome = ARVORES[(i * 5) % ARVORES.length];
+    if (desenharModelo(p, nome, { x: pos.x, y: pos.y, z: pos.z, rot: i * 1.3, altura: (nome.startsWith("pinheiro") ? 4.6 : 3.7) * tam }, OPC.casco)) continue;
     m.compose(pos, q.setFromAxisAngle(eixoY, i * 1.3), esc.setScalar(tam));
     const folha = mat.folhas[i % mat.folhas.length];
     if (i % 3 === 0) {                                                                        // conífera
@@ -218,6 +229,8 @@ function criarEntorno(W, D) {
   for (const lado of [-1, 1]) {
     for (let x = -W / 2 + .8; x <= W / 2 - .8; x += 1.6) {
       if (lado > 0 && Math.abs(x) < 3) continue;
+      const nomeArbusto = n % 3 === 0 ? "arbustoDetalhado" : "arbusto";
+      if (desenharModelo(p, nomeArbusto, { x, y: -.6, z: lado * (D / 2 + 1.6), rot: n * 1.7, largura: 1.15 + (n++ % 3) * .15 }, OPC.mobilia)) continue;
       p.forma(geo.arbusto, mat.folhas[n++ % mat.folhas.length], matriz(x, -.6, lado * (D / 2 + 1.6)), OPC.mobilia);
     }
   }
