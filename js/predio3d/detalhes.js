@@ -6,7 +6,7 @@
 // grupos próprios, porque se movem (ver animarDetalhes).
 // ============================================================
 import * as THREE from "three";
-import { mat, geo, Lote, Pincel, OPC, matrizPosRot, sombraContato, pocaDeLuz } from "./recursos.js";
+import { mat, geo, Lote, Pincel, OPC, matrizPosRot, sombraContato, pocaDeLuz, materialTexto, geoPlano } from "./recursos.js";
 import { desenharModelo, CARROS, ARVORES } from "./modelos.js";
 import { criarCidade, animarCidade } from "./cidade.js";
 
@@ -107,9 +107,22 @@ export function detalharEntorno(p, grp, W, D) {
   for (const lado of [-1, 1]) {
     const x0 = lado * 4.4, larg = vagas * 2.6;
     p.caixa(larg, .06, 6.4, mat.asfalto, x0 + lado * larg / 2, CHAO + .03, zEst, OPC.mobilia);
+    // ilha com árvore na ponta do estacionamento (sombra e verde no meio do asfalto)
+    const xi = x0 + lado * (larg + 1.4);
+    p.caixa(2.2, .2, 5.4, mat.laje, xi, CHAO + .1, zEst, OPC.casco);
+    p.caixa(1.9, .21, 5.1, mat.terra, xi, CHAO + .105, zEst, OPC.mobilia);
+    sombraContato(p, xi, CHAO + .22, zEst, 2.8);
+    desenharModelo(p, ARVORES[lado > 0 ? 1 : 3], { x: xi, y: CHAO + .2, z: zEst, rot: lado, altura: 3.6 }, OPC.casco);
     for (let k = 0; k <= vagas; k++) p.caixa(.08, .01, 4.2, mat.faixaRua, x0 + lado * k * 2.6, CHAO + .065, zEst - .9, OPC.mobilia);
     for (let k = 0; k < vagas; k++) {
-      if ((k * 7 + (lado > 0 ? 3 : 0)) % 5 === 1) continue;          // algumas vagas vazias
+      if (k === 0) {                                                    // vaga acessível junto ao caminho (pintada de azul, com símbolo)
+        const xv = x0 + lado * 1.3;
+        p.caixa(2.3, .012, 4.1, mat.faixa, xv, CHAO + .066, zEst - .9, OPC.mobilia);
+        p.forma(geoPlano(1.3, 1.3), materialTexto("♿", { largura: 256, altura: 256, tamanho: 200 }),
+          new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(xv, CHAO + .075, zEst - .6), OPC.mobilia);
+        continue;
+      }
+      if ((k * 7 + (lado > 0 ? 3 : 0)) % 3 === 1) continue;          // várias vagas vazias (estacionamento não fica "cheio demais")
       const x = x0 + lado * (1.3 + k * 2.6);
       carro(new Pincel(p.lote, matrizPosRot(x, zEst - .9, Math.PI).premultiply(m4(0, CHAO + .06, 0))), mat.carros[(k * 3 + (lado > 0 ? 1 : 0)) % mat.carros.length],
             CARROS.slice(0, 7)[(k * 3 + (lado > 0 ? 2 : 0)) % 7]);

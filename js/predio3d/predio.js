@@ -17,6 +17,8 @@ import { criarPessoa } from "./pessoas.js";
 import { mobiliar } from "./mobilia.js";
 import { detalharEntorno, brises } from "./detalhes.js";
 import { desenharModelo, ARVORES } from "./modelos.js";
+import { comporCampus } from "./campus.js";
+import { pedestresNosCaminhos } from "./cidade.js";
 
 const matriz = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
 
@@ -225,35 +227,15 @@ function criarTelhado(W, D, H, colunas) {
 function criarEntorno(W, D) {
   const grp = new THREE.Group(), lote = new Lote(), p = new Pincel(lote), chao = OPC.mobilia;
   const animados = detalharEntorno(p, grp, W, D);   // portão com catracas, rua, carros, estacionamento, nuvens…
-  p.caixa(W + 9, .06, D + 9, mat.praca, 0, -.6, 0, chao);                                   // praça
   p.caixa(3.4, .07, 30, mat.caminho, 0, -.6, D / 2 + 4.5 + 15, chao);                        // caminho até a entrada
   for (const a of [-1, 1]) for (const b of [-1, 1]) {                                        // postes
     const m = matriz(a * (W / 2 + 3.2), -.6, b * (D / 2 + 3.2));
     p.forma(geo.poste, mat.poste, m, OPC.casco); p.forma(geo.lampada, mat.luz, m, chao);
     pocaDeLuz(p, a * (W / 2 + 3.2), -.565, b * (D / 2 + 3.2), 3);
   }
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), esc = new THREE.Vector3();
-  const eixoY = new THREE.Vector3(0, 1, 0);
-  for (let i = 0; i < 44; i++) {                                                             // árvores (posição determinística)
-    const ang = i * 2.399, k = 3 + ((i * 7) % 9), tam = .8 + ((i * 13) % 7) / 10;
-    pos.set(Math.cos(ang) * (W / 2 + 5 + k), -.62, Math.sin(ang) * (D / 2 + 5 + k));
-    if (!animados.zonaLivre(pos.x, pos.z)) continue;                                         // não bloqueia caminho, estacionamento e rua
-    // modelo pronto (Kenney): pinheiros um pouco mais altos que as frondosas
-    const nome = ARVORES[(i * 5) % ARVORES.length];
-    sombraContato(p, pos.x, -.6, pos.z, (nome.startsWith("pinheiro") ? 2.2 : 2.9) * tam);
-    if (desenharModelo(p, nome, { x: pos.x, y: pos.y, z: pos.z, rot: i * 1.3, altura: (nome.startsWith("pinheiro") ? 4.6 : 3.7) * tam }, OPC.casco)) continue;
-    m.compose(pos, q.setFromAxisAngle(eixoY, i * 1.3), esc.setScalar(tam));
-    const folha = mat.folhas[i % mat.folhas.length];
-    if (i % 3 === 0) {                                                                        // conífera
-      p.forma(geo.tronco, mat.tronco, m, OPC.casco);
-      p.forma(geo.copaBaixa, folha, m, OPC.casco);
-      p.forma(geo.copaAlta, folha, m, OPC.casco);
-    } else {                                                                                  // frondosa
-      p.forma(geo.troncoAlto, mat.tronco, m, OPC.casco);
-      p.forma(geo.copaRedonda, folha, m, OPC.casco);
-      p.forma(geo.copaTopo, folha, m, OPC.casco);
-    }
-  }
+  // campus: árvores em grupos, jardins, caminhos, piso da praça e totem (ver campus.js)
+  const campus = comporCampus(p, W, D, animados.zonaLivre);
+  animados.pedestres.push(...pedestresNosCaminhos(grp, campus.caminhos));
   // arbustos contornando o prédio (deixando livre a entrada)
   let n = 0;
   for (const lado of [-1, 1]) {

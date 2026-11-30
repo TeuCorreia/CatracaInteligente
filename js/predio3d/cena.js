@@ -163,7 +163,7 @@ export function criarCena(contenedor, elementoRotulos) {
       sol.position.copy(alvo).addScaledVector(new THREE.Vector3(-.42, .72, .55).normalize(), 90 + altura);
       Object.assign(sol.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, near: 1, far: 90 + altura + ext * 2 });
       sol.shadow.camera.updateProjectionMatrix();
-      controles.maxDistance = Math.min(150, Math.max(70, ext * 2.6));
+      controles.maxDistance = Math.min(110, Math.max(60, ext * 2.2));
       renderer.shadowMap.needsUpdate = true;
     },
 

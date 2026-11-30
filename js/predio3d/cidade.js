@@ -100,6 +100,13 @@ export function criarCidade(p, grp, W, D, zRua) {
   // ---------- ruas: atrás do campus e nas laterais (a da frente já existe) ----------
   rua(p, { eixo: "x", centro: zTras, de: -140, ate: 140 });
   for (const s of [-1, 1]) rua(p, { eixo: "z", centro: s * xLado, de: zTras - 3, ate: zRua + 3, postes: 13 });
+  // faixas de pedestres e linhas de parada nos cruzamentos das ruas laterais
+  for (const s of [-1, 1]) for (const [zc, sentido] of [[zRua - 6.2, -1], [zTras + 6.2, 1]]) {
+    for (let i = -3; i <= 3; i++) p.caixa(5.2, .01, .45, mat.faixaRua, s * xLado, CHAO + .056, zc + i * .82, OPC.mobilia);
+    p.caixa(2.8, .01, .22, mat.faixaRua, s * xLado + 1.5, CHAO + .056, zc - sentido * 3.6, OPC.mobilia);
+  }
+  // e na rua da frente, em frente às calçadas das laterais
+  for (const s of [-1, 1]) for (let i = -3; i <= 3; i++) p.caixa(.45, .01, 5.2, mat.faixaRua, s * (xLado - 6.2) + i * .82, CHAO + .056, zRua, OPC.mobilia);
 
   let i = 0;
   // ---------- casas do outro lado da rua da frente (olhando para a rua) ----------
@@ -130,14 +137,14 @@ export function criarCidade(p, grp, W, D, zRua) {
   }
   // ---------- horizonte: prédios baixos de pouco detalhe e algumas torres, bem ao fundo ----------
   const horizonte = (x, z, k) => {
-    const torre = k % 9 === 0;
-    const nome = torre ? TORRES[(k / 9) % TORRES.length] : FUNDO[k % FUNDO.length];
+    const torre = k % 13 === 0;
+    const nome = torre ? TORRES[(k / 13) % TORRES.length] : FUNDO[k % FUNDO.length];
     desenharModelo(p, nome, { x, y: CHAO - .02, z, rot: (k % 4) * Math.PI / 2, altura: torre ? 20 + (k % 3) * 4 : 7 + (k % 5) * 2.2 }, OPC.mobilia);
   };
   // longe das casas (pano de fundo): a névoa suaviza e o centro da cena continua sendo o campus
   let k = 0;
-  for (let x = -110; x <= 110; x += 12) { horizonte(x, zRua + 44 + (k % 3) * 4, k++); horizonte(x + 6, zTras - 44 - (k % 3) * 4, k++); }
-  for (const s of [-1, 1]) for (let z = zTras - 30; z <= zRua + 30; z += 12) horizonte(s * (xLado + 44 + (k % 3) * 4), z, k++);
+  for (let x = -120; x <= 120; x += 14) { horizonte(x, zRua + 58 + (k % 3) * 5, k++); horizonte(x + 7, zTras - 58 - (k % 3) * 5, k++); }
+  for (const s of [-1, 1]) for (let z = zTras - 36; z <= zRua + 36; z += 14) horizonte(s * (xLado + 58 + (k % 3) * 5), z, k++);
 
   // ---------- carros andando nas ruas novas ----------
   const carros = [
@@ -160,6 +167,19 @@ export function criarCidade(p, grp, W, D, zRua) {
     }
   }
   return { carros, pedestres, temCasas: !!tamanhoModelo("casa-a") };
+}
+
+/** Pedestres andando (indo e voltando) nos caminhos do campus. */
+export function pedestresNosCaminhos(grp, caminhos) {
+  const lista = [];
+  caminhos.forEach((c, i) => {
+    const n = toque ? 1 : 2;
+    for (let j = 0; j < n; j++) {
+      lista.push(pedestre(grp, 20 + i * 2 + j, { eixo: c.eixo, linha: c.linha + (j ? .45 : -.45), pos: c.de + (c.ate - c.de) * (.25 + j * .45),
+        min: c.de, max: c.ate, dir: j ? 1 : -1, v: .85 + j * .15, vaiEVolta: true }));
+    }
+  });
+  return lista;
 }
 
 /** Move carros e pedestres da cidade. */
