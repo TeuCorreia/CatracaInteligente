@@ -14,7 +14,8 @@ import { escutarAlunos } from "../alunos.js";
 import { idsDaDisciplina, montarAulas } from "../conflitos.js";
 import { esc, andarNome, hojeISO } from "../util.js";
 import { FH, T, SALA_L, SALA_P, STATUS, SELECAO, normalizarSalas } from "./config.js";
-import { matStatus, COR_STATUS, mat, definirOpacidadeArestas } from "./recursos.js";
+import { matStatus, COR_STATUS, mat, matSelecao, definirOpacidadeArestas } from "./recursos.js";
+import { organizarRotulos } from "./rotulos.js";
 import { criarPessoa, balancar } from "./pessoas.js";
 import { criarCena } from "./cena.js";
 import { criarPredio, descartarPredio } from "./predio.js";
@@ -50,6 +51,7 @@ const PRESETS = {
 const visual = { ...PRESETS.transp };
 let alvo = { ...PRESETS.transp };
 let pickAtivos = [];
+let precisaRotulos = true, ultimoRotulo = 0;   // etiquetas: reorganizadas quando a câmera/estado mudam (rotulos.js)
 
 const indiceCorte = () => (estado.modo.startsWith("a") ? Number(estado.modo.slice(1)) : null);
 const VAO_SEPARADO = 2.8;                                         // espaço extra entre andares no modo "Andares separados"
@@ -262,13 +264,14 @@ function atualizarSalas() {
     // celular: só o número em todas (a sala escolhida mostra o rótulo completo); senão os rótulos se cobrem
     const mini = !sel && (telaEstreita.matches || (compacto && r.fl !== focoAndar));
     const classe = `lbl ${st}${sel ? " sel" : ""}${r.minha ? " minha" : ""}${r.apagada ? " apagada" : ""}${mini ? " mini" : ""}`;
-    if (r.classe !== classe) { r.classe = classe; r.div.className = classe; }
+    if (r.classe !== classe) { r.classe = classe; r.div.className = classe + (r.extra ?? ""); }
   }
   const s = pred.salas.length;
   $("#stats").textContent = `${s} sala${s === 1 ? "" : "s"} · ${total} aula${total === 1 ? "" : "s"} na data`;
 
   if (!estado.selecionada) { const { lista, resumo } = resultadosBusca(); painel.atualizarResultados(lista, resumo); }
   if (estado.modo === "planta") renderPlanta();
+  precisaRotulos = true;
 }
 
 // ======================= PLANTA 2D (andares vistos de cima, em HTML) =======================
@@ -380,6 +383,8 @@ function aplicarModo({ snap = false, reenquadrar = true } = {}) {
 
 // ======================= CÂMERA =======================
 let rota = null;
+controles.addEventListener("change", () => { precisaRotulos = true; });
+addEventListener("resize", () => { precisaRotulos = true; });
 function irPara(pos, alvoCam, animar = true) {
   if (!animar || reduzirMovimento) { camera.position.set(...pos); controles.target.set(...alvoCam); rota = null; return; }
   // transição por tempo com aceleração e frenagem suaves (ease-in-out cúbico); a distância define a duração
@@ -430,6 +435,7 @@ function selecionar(r, destacar = false) {
   // vindo da lista/planta com um corte em outro andar: troca o corte para o andar da sala
   if (indiceCorte() !== null && indiceCorte() !== r.fl.idx) { estado.modo = `a${r.fl.idx}`; aplicarModo({ reenquadrar: false }); }
   estado.selecionada = r.s.id;
+  r.selDesde = performance.now();                                  // anel cresce e pulsa de leve (ver animar)
   if (destacar && !reduzirMovimento) r.pulsoAte = performance.now() + 4500;
   controles.autoRotate = false;
   atualizarSalas(); mostrarPainel(); focarSala(r);
@@ -610,7 +616,9 @@ function animar() {
 
     if (movimento) {   // hover: um raycast por quadro, no máximo
       const a = apontar(movimento); movimento = null;
-      estado.hover = a.sala?.s.id ?? null;
+      const hoverNovo = a.sala?.s.id ?? null;
+      if (hoverNovo !== estado.hover) precisaRotulos = true;
+      estado.hover = hoverNovo;
       tela.style.cursor = a.sala || a.predio ? "pointer" : "grab";
       // rótulos compactos acompanham o andar sob o cursor
       if (pred.pisos.length > 2 && (estado.modo === "transp" || separado()) && (a.sala?.fl ?? estado.focoAndar) !== estado.focoAndar && !estado.selecionada) atualizarSalas();
@@ -637,6 +645,12 @@ function animar() {
         r.prof.bracoD.rotation.x = -.6 + Math.sin(t * 1.6 + r.prof.fase) * .35;
         r.prof.g.position.y = T + Math.sin(t * 2 + r.prof.fase) * .006;
       }
+      if (r.anel.visible) {   // seleção: o anel "abre" ao selecionar e depois respira de leve
+        const u = Math.min(1, (agora - (r.selDesde ?? 0)) / 420);
+        const s = reduzirMovimento ? 1 : .86 + .14 * (1 - Math.pow(1 - u, 3)) + Math.sin(t * 3.2) * .012;
+        r.anel.scale.set(s, 1, s);
+        matSelecao.opacity = reduzirMovimento ? .8 : .62 + Math.sin(t * 3.2) * .16;
+      }
       if (r.pulsoAte) {   // pulso de destaque da sala recém-cadastrada
         if (agora < r.pulsoAte) { r.volMat.color.set(SELECAO.hex); r.volMat.opacity = .25 + .25 * Math.sin(agora / 160); }
         else { r.pulsoAte = 0; r.status = ""; atualizarSalas(); }
@@ -645,6 +659,10 @@ function animar() {
   }
 
   passoCamera();
+  if (pred && (precisaRotulos || rota || pred.pisos.some((fl) => fl.yAlvo !== undefined && fl.grp.position.y !== fl.yAlvo)) && agora - ultimoRotulo > 80) {
+    organizarRotulos(pred.salas, camera, { selecionada: estado.selecionada, hover: estado.hover, largura: innerWidth, altura: innerHeight });
+    precisaRotulos = false; ultimoRotulo = agora;
+  }
   cena.desenhar();
 }
 mostrarPainel();

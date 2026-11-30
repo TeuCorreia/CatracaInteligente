@@ -279,3 +279,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .linha-tempo .bloco.minha { background: var(--c-action); }
 .sala2d.minha { border-color: var(--c-action); outline: 2px solid var(--c-action); outline-offset: 1px; }
 .nota { margin-top: 14px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: var(--r-md); }
+
+/* ---------- etiquetas: organizadas por prioridade e distância (js/predio3d/rotulos.js) ---------- */
+.lbl { transition: opacity .22s var(--ease), transform .18s var(--ease), background-color .2s, border-color .2s; }
+.lbl.oculta { opacity: 0; pointer-events: none; }
+.lbl.longe { padding: 2px 8px; }
+.lbl.longe small { display: none; }
+.lbl.hover { transform: translateY(-4px) scale(1.1); background: #fff; box-shadow: -5px 0 0 var(--modulo, transparent), 0 6px 18px rgba(0,0,0,.28); z-index: 2; }
+.lbl.sel { animation: selPop .42s var(--ease); z-index: 3; }
+@keyframes selPop { 0% { transform: translateY(-4px) scale(.9); } 60% { transform: translateY(-6px) scale(1.2); } 100% { transform: translateY(-4px) scale(1.14); } }
+@media (prefers-reduced-motion: reduce) { .lbl.sel { animation: none; } }

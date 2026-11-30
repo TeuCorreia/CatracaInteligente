@@ -201,7 +201,7 @@ export function criarCena(contenedor, elementoRotulos) {
       mat.antena.emissiveIntensity = escuro ? 2.2 : 0.8;
       mat.catraca.emissiveIntensity = escuro ? 1.5 : 0.8;
       mat.nuvem.color.set(escuro ? 0x2c3654 : 0xffffff);
-      mat.pocaLuz.visible = escuro; mat.pocaLuz.opacity = escuro ? .6 : 0;
+      mat.pocaLuz.visible = escuro; mat.pocaLuz.opacity = escuro ? .42 : 0;
       mat.sombraContato.opacity = escuro ? .26 : .4;
       renderer.shadowMap.needsUpdate = true;
     },
