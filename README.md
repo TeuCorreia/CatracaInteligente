@@ -189,6 +189,6 @@ Regras recomendadas (Firebase → Realtime Database → Regras), senão as consu
 ## Modelos 3D (créditos)
 
 Árvores, arbustos, flores, carros e móveis do prédio 3D são modelos low-poly do **Kenney** (www.kenney.nl),
-licença **CC0** (domínio público): *Nature Kit*, *Car Kit* e *Furniture Kit*. Ficam em `assets/modelos/`
+licença **CC0** (domínio público): *Nature Kit*, *Car Kit*, *Furniture Kit*, *City Kit (Suburban)* e *City Kit (Commercial)* (a cidade em volta do campus, em `js/predio3d/cidade.js`). Ficam em `assets/modelos/`
 (licença em `assets/modelos/LICENSE-Kenney.txt`) e são carregados por `js/predio3d/modelos.js`.
 Se algum arquivo não carregar, o prédio usa a versão desenhada no código (plano B).

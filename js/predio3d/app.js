@@ -568,7 +568,7 @@ function animar() {
     }
 
     if (!reduzirMovimento) {
-      animarDetalhes(pred.animados, dt);          // carros na rua e nuvens
+      animarDetalhes(pred.animados, dt, t);          // carros na rua e nuvens
       for (const p of pred.andarilhos) {
         if (!p.fl.grp.visible) continue;
         p.x += p.dir * p.vel * dt;

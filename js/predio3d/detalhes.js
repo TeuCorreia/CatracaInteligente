@@ -8,6 +8,7 @@
 import * as THREE from "three";
 import { mat, geo, Lote, Pincel, OPC, matrizPosRot, sombraContato, pocaDeLuz } from "./recursos.js";
 import { desenharModelo, CARROS, ARVORES } from "./modelos.js";
+import { criarCidade, animarCidade } from "./cidade.js";
 
 const COMPRIMENTO_CARRO = 3.1;   // carros prontos (Kenney) com o tamanho da vaga
 
@@ -125,8 +126,11 @@ export function detalharEntorno(p, grp, W, D) {
   for (let i = -3; i <= 3; i++) p.caixa(.45, .01, 5.2, mat.faixaRua, i * .82, CHAO + .055, zRua, OPC.mobilia);
   for (let x = -63; x <= 63; x += 14) if (Math.abs(x) > 4) poste(p, x, zRua - 3.9, CHAO + .085);   // poça de luz sobre a calçada
 
-  // árvores do outro lado da rua (dão profundidade à cena)
-  for (let i = 0; i < 16; i++) {
+  // cidade em volta: casas, lojas, horizonte, ruas de trás e laterais, carros e pedestres
+  const cidade = criarCidade(p, grp, W, D, zRua);
+
+  // (antes da cidade havia só árvores soltas do outro lado da rua; ficam como plano B se as casas não carregarem)
+  for (let i = 0; i < (cidade.temCasas ? 0 : 16); i++) {
     const x = -46 + i * 6.1 + ((i * 17) % 5) * .4, z = zRua + 8 + ((i * 11) % 4) * 1.6, tam = .9 + ((i * 7) % 5) / 10;
     const nome = ARVORES[(i * 3 + 1) % ARVORES.length];
     sombraContato(p, x, CHAO - .01, z, (nome.startsWith("pinheiro") ? 2.3 : 3.0) * tam);
@@ -146,7 +150,7 @@ export function detalharEntorno(p, grp, W, D) {
     g.rotation.y = dir * Math.PI / 2;
     g.position.set(-70 + i * 37, CHAO + .05, zRua + dir * 1.5);
     grp.add(g);
-    carros.push({ g, dir, v: 5 + (i % 3) * 1.6 });
+    carros.push({ g, eixo: "x", dir, v: 5 + (i % 3) * 1.6, min: -75, max: 75 });
   }
 
   // ---------- nuvens (low-poly, sem sombra) ----------
@@ -176,15 +180,12 @@ export function detalharEntorno(p, grp, W, D) {
     const nome = i % 7 === 0 ? "pedra" : i % 11 === 0 ? "pedraChata" : i % 5 === 0 ? "florAmarela" : i % 6 === 0 ? "florVermelha" : "capim";
     desenharModelo(p, nome, { x, y: CHAO - .02, z, rot: i * 1.9, altura: nome.startsWith("pedra") ? .35 : .5 + (i % 3) * .1 }, OPC.mobilia);
   }
-  return { carros, nuvens, zonaLivre };
+  return { carros: [...carros, ...cidade.carros], pedestres: cidade.pedestres, nuvens, zonaLivre };
 }
 
-/** Move carros e nuvens (chamado a cada quadro, se o usuário não pediu movimento reduzido). */
-export function animarDetalhes({ carros, nuvens }, dt) {
-  for (const c of carros) {
-    c.g.position.x += c.dir * c.v * dt;
-    if (c.g.position.x > 75) c.g.position.x = -75; else if (c.g.position.x < -75) c.g.position.x = 75;
-  }
+/** Move carros, pedestres e nuvens (chamado a cada quadro, se o usuário não pediu movimento reduzido). */
+export function animarDetalhes({ carros, pedestres, nuvens }, dt, t) {
+  animarCidade({ carros, pedestres }, dt, t);
   for (const n of nuvens.children) {
     n.position.x += n.userData.v * dt;
     if (n.position.x > 170) n.position.x = -170;

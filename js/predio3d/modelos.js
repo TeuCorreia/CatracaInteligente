@@ -30,7 +30,18 @@ const ARQUIVOS = {
   estante: "moveis/bookcaseOpen.glb", livros: "moveis/books.glb", vaso: "moveis/pottedPlant.glb", vasinho: "moveis/plantSmall1.glb",
   monitor: "moveis/computerScreen.glb", notebook: "moveis/laptop.glb", lixeira: "moveis/trashcan.glb", banco: "moveis/benchCushion.glb",
   sofa: "moveis/loungeSofa.glb", mesinha: "moveis/tableCoffee.glb", caixaSom: "moveis/speaker.glb",
+  // cidade em volta (City Kit Suburban / Commercial)
+  ...Object.fromEntries("abcdefghklpt".split("").map((l) => [`casa-${l}`, `casas/casa-${l}.glb`])),
+  cerca: "casas/cerca.glb", jardineira: "casas/jardineira.glb",
+  ...Object.fromEntries("abcdefghi".split("").map((l) => [`predio-${l}`, `comercio/predio-${l}.glb`])),
+  ...Object.fromEntries("abce".split("").map((l) => [`torre-${l}`, `comercio/torre-${l}.glb`])),
+  ...Object.fromEntries("abcdefgh".split("").map((l) => [`fundo-${l}`, `comercio/fundo-${l}.glb`])),
+  "fundo-largo-a": "comercio/fundo-largo-a.glb", "fundo-largo-b": "comercio/fundo-largo-b.glb", guardaSol: "comercio/guarda-sol.glb",
 };
+export const CASAS = "abcdefghklpt".split("").map((l) => `casa-${l}`);
+export const PREDIOS = "abcdefghi".split("").map((l) => `predio-${l}`);
+export const TORRES = "abce".split("").map((l) => `torre-${l}`);
+export const FUNDO = [..."abcdefgh".split("").map((l) => `fundo-${l}`), "fundo-largo-a", "fundo-largo-b"];
 export const CARROS = ["sedan", "suv", "taxi", "van", "hatch", "sedanEsporte", "suvLuxo", "entrega", "policia"];
 export const ARVORES = ["arvore", "carvalho", "arvoreDetalhada", "arvoreGorda", "arvoreCone", "pinheiro", "pinheiro2", "pinheiroAlto", "arvoreSimples"];
 
@@ -45,8 +56,9 @@ const modelos = new Map();     // nome -> { partes: [{ geometria, material }], t
 const materiais = new Map();   // um material por nome+cor: "wood" da mesa e da cadeira viram o mesmo (menos malhas)
 
 /** Material do glTF → material compartilhado, sem brilho metálico exagerado (o padrão do glTF é metal = 1). */
-function materialComum(m) {
-  const chave = `${m.name}|${m.color?.getHexString()}|${m.map ? m.map.uuid : ""}`;
+function materialComum(m, pasta) {
+  // a textura (colormap) é a mesma para todos os modelos de uma pasta: um material por pasta, não por arquivo
+  const chave = `${pasta}|${m.name}|${m.color?.getHexString()}|${m.map ? "tex" : ""}`;
   let comum = materiais.get(chave);
   if (!comum) {
     const metal = /metal/i.test(m.name ?? "");
@@ -69,7 +81,7 @@ function geometriaLimpa(g) {
   return limpa;
 }
 
-function achatar(cena) {
+function achatar(cena, pasta) {
   cena.updateMatrixWorld(true);
   const partes = [], caixa = new THREE.Box3();
   cena.traverse((o) => {
@@ -77,11 +89,11 @@ function achatar(cena) {
     const geometria = geometriaLimpa(o.geometry).applyMatrix4(o.matrixWorld);
     geometria.computeBoundingBox(); caixa.union(geometria.boundingBox);
     const lista = Array.isArray(o.material) ? o.material : [o.material];
-    if (lista.length === 1) partes.push({ geometria, material: materialComum(lista[0]) });
+    if (lista.length === 1) partes.push({ geometria, material: materialComum(lista[0], pasta) });
     else for (const grupo of o.geometry.groups) {   // malha com vários materiais: separa por grupo
       const pedaco = geometria.clone();
       pedaco.setIndex(geometria.index.array.slice(grupo.start, grupo.start + grupo.count));
-      partes.push({ geometria: pedaco, material: materialComum(lista[grupo.materialIndex]) });
+      partes.push({ geometria: pedaco, material: materialComum(lista[grupo.materialIndex], pasta) });
     }
   });
   // base no chão, centro em x/z = 0
@@ -96,7 +108,7 @@ export async function carregarModelos() {
   const loader = new GLTFLoader();
   const resultados = await Promise.allSettled(Object.entries(ARQUIVOS).map(async ([nome, arquivo]) => {
     const gltf = await loader.loadAsync(PASTA + arquivo);
-    modelos.set(nome, achatar(gltf.scene));
+    modelos.set(nome, achatar(gltf.scene, arquivo.split("/")[0]));
   }));
   const falhas = resultados.filter((r) => r.status === "rejected");
   if (falhas.length) console.warn(`Prédio 3D: ${falhas.length} modelo(s) não carregaram; usando a versão desenhada no código.`, falhas[0].reason);
