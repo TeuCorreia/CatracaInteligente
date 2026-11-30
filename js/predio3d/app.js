@@ -504,13 +504,25 @@ $("#modos").addEventListener("click", (e) => {
 });
 
 // ======================= CONSTRUÇÃO / DADOS =======================
+const ICONE = {
+  fora: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 21V6l8-3 8 3v15"/><path d="M9.5 21v-4h5v4M8 8.5h2M14 8.5h2M8 12.5h2M14 12.5h2"/></svg>`,
+  transp: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9" opacity=".55"/></svg>`,
+  separado: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 21 7l-9 4-9-4z"/><path d="M3 12.5l9 4 9-4M3 17.5l9 4 9-4"/></svg>`,
+  planta: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.5 10h17M10 20.5V10"/></svg>`,
+};
 function montarControles(pred) {
+  // modos com ícone + nome curto; os andares (corte) num grupo compacto "Andar 1º 2º…"
+  const modo = (m, nome, dica) => `<button data-m="${m}" title="${dica}">${ICONE[m]}<span>${nome}</span></button>`;
   $("#modos").innerHTML = [
-    `<button data-m="fora">Por fora</button>`, `<button data-m="transp">Translúcido</button>`,
-    ...(pred.pisos.length > 1 ? [`<button data-m="separado" title="Afasta os andares para ver cada um">Andares separados</button>`] : []),
-    `<button data-m="planta">Planta 2D</button>`,
-    `<span class="sep"></span>`,
-    ...pred.andares.map((a, i) => `<button data-m="a${i}">${esc(andarNome(a))}</button>`),
+    `<span class="grupo">`,
+    modo("fora", "Por fora", "Ver o prédio por fora"),
+    modo("transp", "Translúcido", "Ver as salas por dentro"),
+    ...(pred.pisos.length > 1 ? [modo("separado", "Separados", "Afastar os andares para ver cada um")] : []),
+    modo("planta", "Planta", "Planta 2D dos andares"),
+    `</span>`,
+    `<span class="grupo andares" role="group" aria-label="Cortar no andar"><span class="rot">Andar</span>`,
+    ...pred.andares.map((a, i) => `<button data-m="a${i}" title="Cortar no ${esc(andarNome(a))}" aria-label="${esc(andarNome(a))}">${esc(String(a))}º</button>`),
+    `</span>`,
   ].join("");
   const hex = (m) => `#${new THREE.Color(pred.corDe(m)).getHexString()}`;
   $("#legenda").innerHTML =
@@ -600,6 +612,7 @@ document.addEventListener("temachange", (e) => cena.aplicarTema(e.detail.escuro)
 // ======================= LOOP DE ANIMAÇÃO =======================
 addEventListener("resize", cena.redimensionar);
 cena.iniciar();
+setTimeout(() => $("#dica")?.classList.add("some"), 7000);
 
 const relogio = new THREE.Clock();
 const FAIXA = { 1: -.72, [-1]: -.12 };   // sentidos opostos andam em faixas diferentes do corredor
