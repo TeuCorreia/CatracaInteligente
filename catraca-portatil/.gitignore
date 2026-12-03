@@ -1,8 +1,0 @@
-node_modules/
-/functions/compartilhado/
-/firmware/CatracaESP32/Segredos.h
-/firmware/CatracaESP32/ServidorLocal.h
-/.catraca-local/
-/firebase-admin.json
-firebase-debug*.log
-database-debug*.log

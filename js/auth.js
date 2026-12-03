@@ -6,7 +6,7 @@ import { aulaDoAlunoAgora } from "./academico.js";
 // Política da catraca: true = só entra quem tem aula hoje (turma correlacionada); false = qualquer aluno
 // ativo entra (a aula, se houver, é só exibida). Deixe false até os alunos estarem todos vinculados às
 // turmas; senão a catraca negaria quem ainda não foi cadastrado em uma disciplina.
-const EXIGIR_AULA = true;    // sem aula alocada (sala + horário válido) a catraca nega a passagem
+const EXIGIR_AULA = false;
 
 async function finalizarAcesso(alunoId, turmaId, autorizado, motivo, turma) {
   try {
