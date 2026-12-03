@@ -40,25 +40,33 @@ export function criarSessoesFirebase({ db, namespace, agora = Date.now }) {
       let seq;
       let salvar = false;
 
+      // A primeira chamada da transação pode receber `null` antes de o SDK
+      // consultar o servidor. Usamos uma leitura recente como base; se o
+      // valor do servidor tiver mudado, a transação refaz a operação com o
+      // valor real. Assim o compare-and-set continua atômico.
+      const inicial = (await refSessao.get()).val();
+
       const transacao = await refSessao.transaction((atual) => {
         resultado = undefined;
         previa = undefined;
         seq = undefined;
         salvar = false;
 
-        if (atual?.id !== id || atual.expira <= agora()) {
+        const base = atual ?? inicial;
+        if (base?.id !== id || base.expira <= agora()) {
           resultado = null;
           return; // aborta: sessão inexistente ou expirada
         }
 
-        const { valor, salvar: gravar, previa: quadro } = operacao(atual);
+        const sessao = structuredClone(base);
+        const { valor, salvar: gravar, previa: quadro } = operacao(sessao);
         resultado = valor;
         salvar = !!gravar;
         previa = quadro;
         if (!salvar) return; // aborta: operação só de leitura
 
-        seq = atual.seq;
-        return atual;
+        seq = sessao.seq;
+        return sessao;
       });
 
       if (!transacao.committed) return resultado === undefined ? null : resultado;
