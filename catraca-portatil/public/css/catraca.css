@@ -1,0 +1,15 @@
+.acesso { max-width: 520px; }
+.acesso h1 { font-size: clamp(24px, 6vw, 34px); }
+.acesso #orientacao { color: var(--muted); }
+.acesso video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: #101820;
+  transform: scaleX(-1);
+  border-radius: var(--r-md);
+  margin-bottom: var(--s-4);
+}
+.acesso [hidden] { display: none; }
+.acesso button { margin-top: var(--s-2); }

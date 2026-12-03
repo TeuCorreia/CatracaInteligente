@@ -1,0 +1,60 @@
+CATRACA INTELIGENTE SEM BLAZE
+Instalação no notebook com Windows de 64 bits e acesso à internet
+
+ANTES DE SAIR
+
+Leve o ZIP, o cabo USB de dados do ESP32 e o firebase-admin.json que
+já funciona no computador atual. O JSON fica em:
+
+  CatracaInteligente-SemBlaze\.catraca-local\firebase-admin.json
+
+Transporte esse arquivo separadamente, por exemplo em um pendrive.
+Ele dá acesso ao Firebase. Leve também o e-mail e a senha atual
+da conta administradora, para entrar no painel pelo celular.
+
+NO NOTEBOOK
+
+1. Extraia o ZIP inteiro para uma pasta gravável. Conecte o notebook,
+   o celular e o ESP32 à mesma rede. O ESP32 precisa do Wi-Fi de
+   2,4 GHz. O notebook pode estar ligado por cabo ao mesmo roteador.
+2. Execute INICIAR-CATRACA.bat. Informe o caminho do
+   firebase-admin.json, escolha a rede e digite o nome e a senha do
+   Wi-Fi que a placa vai usar. A senha é digitada sem aparecer.
+3. O BAT prepara o Node.js 24 portátil, instala as dependências e gera
+   os arquivos do servidor, o certificado e os dois cabeçalhos do
+   firmware. O Node.js para Windows x64 já vai no ZIP. Em Windows
+   ARM64, o BAT baixa a versão correspondente. Na primeira execução,
+   aguarde os downloads.
+4. Para gravar, conecte a placa por USB e responda S ao BAT. Escolha
+   a porta COM do ESP32. A primeira gravação pode levar mais tempo:
+   o instalador baixa o pacote de placas e a biblioteca da tela.
+   A gravação automática usa o modelo DOIT ESP32 DEVKIT V1.
+5. Deixe a janela do BAT aberta. Se o Windows pedir acesso à rede,
+   permita para a rede privada usada na demonstração.
+
+NO CELULAR
+
+1. Transfira o arquivo público .catraca-local\Catraca-Raiz.cer
+   gerado no notebook e instale-o como certificado de CA.
+   No iPhone, habilite a confiança total em Ajustes > Geral >
+   Sobre > Certificados Confiáveis.
+2. Abra no Chrome ou Safari o endereço que aparece como
+   “Painel e cadastro facial”. Entre como administrador e
+   use Alunos > Editar > Iniciar câmera > Capturar rosto >
+   Salvar alterações.
+3. Para testar o acesso, escaneie um novo QR Code gerado pelo ESP32.
+   O aluno precisa estar ativo e ter aula com sala em andamento
+   ou com início nos próximos 30 minutos.
+
+SE PRECISAR
+
+Se a gravação USB falhar, abra firmware\CatracaESP32\CatracaESP32.ino
+no Arduino IDE e grave pelo modelo DOIT ESP32 DEVKIT V1. Use o pacote
+ESP32 3.3.8 e a biblioteca GFX Library for Arduino 1.6.9. As ligações
+e a configuração manual estão nos guias GUIA-ESP32.md e
+GUIA-SEM-BLAZE.md.
+
+Se o IP mudar, execute o BAT novamente e regrave o ESP32. O
+certificado que você já instalou no celular continua válido enquanto
+usar a mesma pasta do projeto. Os cadastros e as reservas continuam
+no Firebase Spark.

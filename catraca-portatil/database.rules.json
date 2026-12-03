@@ -1,0 +1,51 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "perfis": {
+      "$uid": { ".read": "auth != null && auth.uid === $uid" }
+    },
+    "alunos": {
+      ".read": "auth != null && (root.child('perfis').child(auth.uid).child('papel').val() === 'admin' || (root.child('configuracao').child('biometriaMigrada').val() === true && root.child('perfis').child(auth.uid).exists()))",
+      ".write": "auth != null && root.child('perfis').child(auth.uid).child('papel').val() === 'admin'",
+      ".indexOn": ["matricula", "faceId"],
+      "$id": { ".validate": "!newData.hasChild('faceDescriptor')" }
+    },
+    "professores": {
+      ".read": "auth != null && (root.child('perfis').child(auth.uid).child('papel').val() === 'admin' || (root.child('configuracao').child('biometriaMigrada').val() === true && root.child('perfis').child(auth.uid).exists()))",
+      ".write": "auth != null && root.child('perfis').child(auth.uid).child('papel').val() === 'admin'",
+      "$id": { ".validate": "!newData.hasChild('faceDescriptor')" }
+    },
+    "faciais_alunos": {
+      ".read": "auth != null && root.child('perfis').child(auth.uid).child('papel').val() === 'admin'",
+      ".write": "auth != null && root.child('perfis').child(auth.uid).child('papel').val() === 'admin'"
+    },
+    "faciais_professores": {
+      ".read": "auth != null && root.child('perfis').child(auth.uid).child('papel').val() === 'admin'",
+      ".write": "auth != null && root.child('perfis').child(auth.uid).child('papel').val() === 'admin'"
+    },
+    "disciplinas": {
+      ".read": "auth != null && root.child('perfis').child(auth.uid).exists()",
+      ".write": "auth != null && root.child('perfis').child(auth.uid).child('papel').val() === 'admin'"
+    },
+    "alunos_disciplinas": {
+      ".read": "auth != null && root.child('perfis').child(auth.uid).exists()",
+      ".write": "auth != null && root.child('perfis').child(auth.uid).child('papel').val() === 'admin'"
+    },
+    "turmas": {
+      ".read": "auth != null && root.child('perfis').child(auth.uid).exists()",
+      ".write": "auth != null && root.child('perfis').child(auth.uid).child('papel').val() === 'admin'",
+      ".indexOn": ["data"]
+    },
+    "salas": {
+      ".read": "auth != null && root.child('perfis').child(auth.uid).exists()",
+      ".write": "auth != null && root.child('perfis').child(auth.uid).child('papel').val() === 'admin'"
+    },
+    "logs_acesso": {
+      ".read": "auth != null && (root.child('perfis').child(auth.uid).child('papel').val() === 'admin' || root.child('perfis').child(auth.uid).child('papel').val() === 'professor')",
+      "$id": {
+        ".write": "auth != null && !data.exists() && newData.child('origem').val() === 'simulador' && (root.child('perfis').child(auth.uid).child('papel').val() === 'admin' || root.child('perfis').child(auth.uid).child('papel').val() === 'professor')"
+      }
+    }
+  }
+}

@@ -14,11 +14,13 @@ import { escutarAlunos } from "../alunos.js";
 import { idsDaDisciplina, montarAulas } from "../conflitos.js";
 import { esc, andarNome, hojeISO } from "../util.js";
 import { FH, T, SALA_L, SALA_P, STATUS, SELECAO, normalizarSalas } from "./config.js";
-import { matStatus, COR_STATUS, mat, definirOpacidadeArestas } from "./recursos.js";
+import { matStatus, COR_STATUS, mat, matSelecao, definirOpacidadeArestas } from "./recursos.js";
+import { organizarRotulos } from "./rotulos.js";
 import { criarPessoa, balancar } from "./pessoas.js";
 import { criarCena } from "./cena.js";
 import { criarPredio, descartarPredio } from "./predio.js";
 import { animarDetalhes } from "./detalhes.js";
+import { carregarModelos } from "./modelos.js";
 import { criarPainel } from "./painel.js";
 
 const $ = (seletor) => document.querySelector(seletor);
@@ -33,7 +35,7 @@ let salaPendente = params.get("sala");       // sala a destacar quando os dados 
 const veioDoCadastro = params.has("nova");
 
 const estado = {
-  modo: "transp",                // "fora" | "transp" | "a<índice do andar>" (corte) | "planta" (2D)
+  modo: "transp",                // "fora" | "transp" | "separado" (andares afastados) | "a<índice do andar>" (corte) | "planta" (2D)
   selecionada: null, hover: null, assinaturaSel: null,
   filtro: { capMin: 0, andar: "", soLivres: false },
   brutas: [], salas: [], turmas: [], disciplinas: [], alunos: [], professores: new Map(), professoresLista: [], aulas: new Map(),
@@ -43,14 +45,19 @@ const estado = {
 // Como cada modo de visão ajusta a transparência (ver passoVisual)
 const PRESETS = {
   fora:   { parede: .95, fach: 1,   vidro: .5,  vol: 0,   aresta: 0 },
-  transp: { parede: .16, fach: .14, vidro: .1,  vol: .13, aresta: .85 },
+  transp: { parede: .22, fach: .12, vidro: .08, vol: .13, aresta: .9 },   // paredes internas um pouco mais legíveis
   corte:  { parede: .95, fach: .35, vidro: .14, vol: .15, aresta: .85 },
 };
 const visual = { ...PRESETS.transp };
 let alvo = { ...PRESETS.transp };
 let pickAtivos = [];
+let precisaRotulos = true, ultimoRotulo = 0;   // etiquetas: reorganizadas quando a câmera/estado mudam (rotulos.js)
 
 const indiceCorte = () => (estado.modo.startsWith("a") ? Number(estado.modo.slice(1)) : null);
+const VAO_SEPARADO = 2.8;                                         // espaço extra entre andares no modo "Andares separados"
+const separado = () => estado.modo === "separado";
+/** Altura que a câmera/sombra precisam enquadrar (cresce com os andares separados). */
+const alturaVista = () => estado.pred.medidas.H + (separado() ? (estado.pred.pisos.length - 1) * VAO_SEPARADO : 0);
 const salaSelecionada = () => estado.pred?.salas.find((r) => r.s.id === estado.selecionada) ?? null;
 const aulasDa = (salaId) => estado.aulas.get(salaId) ?? [];
 
@@ -228,7 +235,7 @@ function atualizarSalas() {
   const iv = intervalo();
   const filtrando = filtroAtivo();
   // rótulos compactos: no translúcido com muitos andares, só o andar em foco mostra o rótulo completo
-  const compacto = estado.modo === "transp" && pred.pisos.length > 2;
+  const compacto = (estado.modo === "transp" || separado()) && pred.pisos.length > 2;
   const focoAndar = salaSelecionada()?.fl ?? pred.salas.find((r) => r.s.id === estado.hover)?.fl ?? null;
   estado.focoAndar = focoAndar;
   let total = 0;
@@ -257,13 +264,14 @@ function atualizarSalas() {
     // celular: só o número em todas (a sala escolhida mostra o rótulo completo); senão os rótulos se cobrem
     const mini = !sel && (telaEstreita.matches || (compacto && r.fl !== focoAndar));
     const classe = `lbl ${st}${sel ? " sel" : ""}${r.minha ? " minha" : ""}${r.apagada ? " apagada" : ""}${mini ? " mini" : ""}`;
-    if (r.classe !== classe) { r.classe = classe; r.div.className = classe; }
+    if (r.classe !== classe) { r.classe = classe; r.div.className = classe + (r.extra ?? ""); }
   }
   const s = pred.salas.length;
   $("#stats").textContent = `${s} sala${s === 1 ? "" : "s"} · ${total} aula${total === 1 ? "" : "s"} na data`;
 
   if (!estado.selecionada) { const { lista, resumo } = resultadosBusca(); painel.atualizarResultados(lista, resumo); }
   if (estado.modo === "planta") renderPlanta();
+  precisaRotulos = true;
 }
 
 // ======================= PLANTA 2D (andares vistos de cima, em HTML) =======================
@@ -294,6 +302,7 @@ $("#planta2d").addEventListener("click", (e) => {
 function escreverVisual() {
   mat.parede.opacity = visual.parede; mat.parede.depthWrite = visual.parede > .85;
   mat.fachada.opacity = visual.fach; mat.fachada.depthWrite = visual.fach > .85;
+  mat.pedra.opacity = visual.fach; mat.pedra.depthWrite = visual.fach > .85;
   mat.brise.opacity = visual.fach; mat.brise.depthWrite = visual.fach > .85;   // brises somem junto com a fachada
   mat.vidro.opacity = visual.vidro;
   definirOpacidadeArestas(visual.aresta);
@@ -314,6 +323,13 @@ function passoVisual(k) {
     if (d === 0) continue;
     fl.esc = Math.abs(d) < .002 ? fl.escAlvo : fl.esc + d * k;
     fl.paredes.scale.y = fl.fach.scale.y = fl.esc;
+    cena.atualizarSombra();                                       // a parede baixou/subiu: refaz a sombra estática
+  }
+  for (const fl of estado.pred?.pisos ?? []) {                   // andares separados: cada um sobe/desce até sua altura
+    const d = fl.yAlvo - fl.grp.position.y;
+    if (Math.abs(d) < .001) continue;
+    fl.grp.position.y = Math.abs(d) < .01 ? fl.yAlvo : fl.grp.position.y + d * k;
+    cena.atualizarSombra();
   }
 }
 
@@ -322,6 +338,8 @@ function aplicarModo({ snap = false, reenquadrar = true } = {}) {
   const pred = estado.pred;
   const fora = estado.modo === "fora", planta = estado.modo === "planta", corte = indiceCorte();
   alvo = fora ? PRESETS.fora : corte === null ? PRESETS.transp : PRESETS.corte;
+  const { W, D } = pred.medidas;
+  cena.ajustarSombra(W, D, alturaVista());                        // a área da sombra acompanha os andares separados
   $("#planta2d").hidden = !planta;
   $("#labels").hidden = planta;            // o 3D fica pausado: seus rótulos não podem ficar "congelados" por cima
   $("#cena").classList.toggle("pausada", planta);
@@ -335,6 +353,8 @@ function aplicarModo({ snap = false, reenquadrar = true } = {}) {
   for (const fl of pred.pisos) {
     fl.grp.visible = corte === null || fl.idx <= corte;          // corte: mostra o prédio só até o andar escolhido
     fl.escAlvo = corte !== null && fl.idx === corte ? .5 : 1;    // e baixa as paredes desse andar
+    fl.luzes.visible = fl.escAlvo === 1;                          // e esconde as luminárias do teto dele
+    fl.yAlvo = fl.idx * FH + (separado() ? fl.idx * VAO_SEPARADO : 0);
     const interativo = !fora && !planta && (corte === null || fl.idx === corte);   // só o andar cortado tem rótulos e cliques
     for (const r of fl.salas) {
       r.lab.visible = interativo;
@@ -354,17 +374,42 @@ function aplicarModo({ snap = false, reenquadrar = true } = {}) {
   }
   if (snap || reduzirMovimento) {
     Object.assign(visual, alvo); escreverVisual();
-    for (const fl of pred.pisos) { fl.esc = fl.escAlvo; fl.paredes.scale.y = fl.fach.scale.y = fl.esc; }
+    for (const fl of pred.pisos) { fl.esc = fl.escAlvo; fl.paredes.scale.y = fl.fach.scale.y = fl.esc; fl.grp.position.y = fl.yAlvo; }
   }
   atualizarSalas();
+  cena.atualizarSombra();
   if (reenquadrar) vistaModo(!snap);
 }
 
 // ======================= CÂMERA =======================
 let rota = null;
+controles.addEventListener("change", () => { precisaRotulos = true; });
+addEventListener("resize", () => { precisaRotulos = true; });
 function irPara(pos, alvoCam, animar = true) {
   if (!animar || reduzirMovimento) { camera.position.set(...pos); controles.target.set(...alvoCam); rota = null; return; }
-  rota = { pos: new THREE.Vector3(...pos), alvo: new THREE.Vector3(...alvoCam) };
+  // transição por tempo com aceleração e frenagem suaves (ease-in-out cúbico); a distância define a duração
+  const p1 = new THREE.Vector3(...pos), a1 = new THREE.Vector3(...alvoCam);
+  const dist = camera.position.distanceTo(p1) + controles.target.distanceTo(a1);
+  rota = { p0: camera.position.clone(), a0: controles.target.clone(), p1, a1, inicio: performance.now(), dur: THREE.MathUtils.clamp(500 + dist * 18, 650, 1500) };
+}
+const suave = (u) => (u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+function passoCamera() {
+  if (rota) {
+    const u = Math.min(1, (performance.now() - rota.inicio) / rota.dur), e = suave(u);
+    camera.position.lerpVectors(rota.p0, rota.p1, e); controles.target.lerpVectors(rota.a0, rota.a1, e);
+    if (u >= 1) rota = null;
+  }
+  // quanto mais longe, mais alto o ângulo mínimo: de longe a câmera olha de cima e as casas vizinhas não tapam o prédio
+  const dist = camera.position.distanceTo(controles.target);
+  controles.maxPolarAngle = THREE.MathUtils.lerp(1.38, 1.08, THREE.MathUtils.clamp((dist - 35) / 55, 0, 1));
+  // limite do arrasto: o centro da órbita não sai do campus (a câmera acompanha o mesmo ajuste)
+  const m = estado.pred?.medidas, t = controles.target;
+  if (!m) return;
+  const antes = t.clone();
+  t.x = THREE.MathUtils.clamp(t.x, -(m.W / 2 + 20), m.W / 2 + 20);
+  t.z = THREE.MathUtils.clamp(t.z, -(m.D / 2 + 22), m.D / 2 + 26);
+  t.y = THREE.MathUtils.clamp(t.y, -.5, alturaVista() + 6);
+  if (!t.equals(antes)) camera.position.add(t.clone().sub(antes));
 }
 controles.addEventListener("start", () => { rota = null; controles.autoRotate = false; });
 
@@ -372,7 +417,7 @@ controles.addEventListener("start", () => { rota = null; controles.autoRotate = 
 const recuo = () => Math.min(1.5, Math.max(1, 0.62 / camera.aspect));
 
 function vistaModo(animar = true) {
-  const { W, D, H } = estado.pred.medidas, d = Math.max(W, D * 1.2, H * 1.3, 14) * 1.5 * recuo();   // a altura também conta (prédios altos)
+  const { W, D } = estado.pred.medidas, H = alturaVista(), d = Math.max(W, D * 1.2, H * 1.3, 14) * 1.5 * recuo();   // a altura também conta (prédios altos)
   const corte = indiceCorte();
   if (corte !== null) { const y = corte * FH; return irPara([d * .35, y + d * .8, d * .72], [0, y, 0], animar); }
   const fora = estado.modo === "fora";
@@ -380,7 +425,10 @@ function vistaModo(animar = true) {
 }
 
 function focarSala(r) {
-  const c = r.centro, k = Math.sqrt(recuo());   // celular: um pouco mais longe para a sala inteira caber na largura
+  // posição ATUAL da sala (com andares separados ela não está mais onde foi construída)
+  const c = r.tile.getWorldPosition(new THREE.Vector3());
+  if (r.fl.yAlvo !== undefined) c.y += r.fl.yAlvo - r.fl.grp.position.y;   // durante a animação, mira onde o andar vai parar
+  const k = Math.sqrt(recuo());   // celular: um pouco mais longe para a sala inteira caber na largura
   irPara([c.x + 1.5 * k, c.y + 6.5 * k, c.z + 7.5 * k], [c.x, c.y + .8, c.z]);
 }
 
@@ -390,6 +438,7 @@ function selecionar(r, destacar = false) {
   // vindo da lista/planta com um corte em outro andar: troca o corte para o andar da sala
   if (indiceCorte() !== null && indiceCorte() !== r.fl.idx) { estado.modo = `a${r.fl.idx}`; aplicarModo({ reenquadrar: false }); }
   estado.selecionada = r.s.id;
+  r.selDesde = performance.now();                                  // anel cresce e pulsa de leve (ver animar)
   if (destacar && !reduzirMovimento) r.pulsoAte = performance.now() + 4500;
   controles.autoRotate = false;
   atualizarSalas(); mostrarPainel(); focarSala(r);
@@ -403,8 +452,16 @@ function fechar() {
   // celular: a gaveta recolhe ao fechar a sala; computador: fica como o usuário deixou
   abrirFolha(telaEstreita.matches ? false : !folha.classList.contains("recolhida"), "Encontrar sala");
 }
+/** Volta à vista inicial: fecha a sala aberta e reenquadra o prédio no modo atual (a planta 2D volta ao 3D). */
+function vistaInicial() {
+  if (estado.modo === "planta") { estado.modo = "transp"; aplicarModo({ reenquadrar: false }); }
+  if (estado.selecionada) fechar(); else if (estado.pred) vistaModo();
+}
+$("#vista-inicial")?.addEventListener("click", vistaInicial);
 addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) fechar();
+  if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+  if (e.key === "Escape") fechar();
+  if (e.key === "Home") { e.preventDefault(); vistaInicial(); }
 });
 
 const raio = new THREE.Raycaster(), mouse = new THREE.Vector2();
@@ -450,11 +507,25 @@ $("#modos").addEventListener("click", (e) => {
 });
 
 // ======================= CONSTRUÇÃO / DADOS =======================
+const ICONE = {
+  fora: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 21V6l8-3 8 3v15"/><path d="M9.5 21v-4h5v4M8 8.5h2M14 8.5h2M8 12.5h2M14 12.5h2"/></svg>`,
+  transp: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9" opacity=".55"/></svg>`,
+  separado: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 21 7l-9 4-9-4z"/><path d="M3 12.5l9 4 9-4M3 17.5l9 4 9-4"/></svg>`,
+  planta: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.5 10h17M10 20.5V10"/></svg>`,
+};
 function montarControles(pred) {
+  // modos com ícone + nome curto; os andares (corte) num grupo compacto "Andar 1º 2º…"
+  const modo = (m, nome, dica) => `<button data-m="${m}" title="${dica}">${ICONE[m]}<span>${nome}</span></button>`;
   $("#modos").innerHTML = [
-    `<button data-m="fora">Por fora</button>`, `<button data-m="transp">Translúcido</button>`, `<button data-m="planta">Planta 2D</button>`,
-    `<span class="sep"></span>`,
-    ...pred.andares.map((a, i) => `<button data-m="a${i}">${esc(andarNome(a))}</button>`),
+    `<span class="grupo">`,
+    modo("fora", "Por fora", "Ver o prédio por fora"),
+    modo("transp", "Translúcido", "Ver as salas por dentro"),
+    ...(pred.pisos.length > 1 ? [modo("separado", "Separados", "Afastar os andares para ver cada um")] : []),
+    modo("planta", "Planta", "Planta 2D dos andares"),
+    `</span>`,
+    `<span class="grupo andares" role="group" aria-label="Cortar no andar"><span class="rot">Andar</span>`,
+    ...pred.andares.map((a, i) => `<button data-m="a${i}" title="Cortar no ${esc(andarNome(a))}" aria-label="${esc(andarNome(a))}">${esc(String(a))}º</button>`),
+    `</span>`,
   ].join("");
   const hex = (m) => `#${new THREE.Color(pred.corDe(m)).getHexString()}`;
   $("#legenda").innerHTML =
@@ -474,6 +545,7 @@ function reconstruir(brutas) {
 
   const { W, D, H } = pred.medidas;
   cena.ajustarSombra(W, D, H);
+  cena.aplicarTema(window.Tema?.escuro() ?? false);      // materiais novos recebem a intensidade de reflexo do tema
   $("#vazio").hidden = estado.salas.length > 0;
   if (!estado.salas.length) {
     $("#vazio-link").hidden = !ehAdmin;
@@ -500,6 +572,10 @@ function reconstruir(brutas) {
 }
 
 const aoFalhar = (texto) => (erro) => { console.error(erro); $("#stats").textContent = "erro ao carregar"; painel.mostrarErro(texto); };
+
+// modelos prontos (árvores, carros, móveis) antes de montar o prédio; o que falhar usa a versão desenhada no código
+$("#stats").textContent = "carregando modelos…";
+await carregarModelos();
 
 escutarSalas((brutas) => {
   reconstruir(brutas);
@@ -538,7 +614,8 @@ document.addEventListener("temachange", (e) => cena.aplicarTema(e.detail.escuro)
 
 // ======================= LOOP DE ANIMAÇÃO =======================
 addEventListener("resize", cena.redimensionar);
-cena.redimensionar();
+cena.iniciar();
+setTimeout(() => $("#dica")?.classList.add("some"), 7000);
 
 const relogio = new THREE.Clock();
 const FAIXA = { 1: -.72, [-1]: -.12 };   // sentidos opostos andam em faixas diferentes do corredor
@@ -555,14 +632,16 @@ function animar() {
 
     if (movimento) {   // hover: um raycast por quadro, no máximo
       const a = apontar(movimento); movimento = null;
-      estado.hover = a.sala?.s.id ?? null;
+      const hoverNovo = a.sala?.s.id ?? null;
+      if (hoverNovo !== estado.hover) precisaRotulos = true;
+      estado.hover = hoverNovo;
       tela.style.cursor = a.sala || a.predio ? "pointer" : "grab";
       // rótulos compactos acompanham o andar sob o cursor
-      if (pred.pisos.length > 2 && estado.modo === "transp" && (a.sala?.fl ?? estado.focoAndar) !== estado.focoAndar && !estado.selecionada) atualizarSalas();
+      if (pred.pisos.length > 2 && (estado.modo === "transp" || separado()) && (a.sala?.fl ?? estado.focoAndar) !== estado.focoAndar && !estado.selecionada) atualizarSalas();
     }
 
     if (!reduzirMovimento) {
-      animarDetalhes(pred.animados, dt);          // carros na rua e nuvens
+      animarDetalhes(pred.animados, dt, t);          // carros na rua e nuvens
       for (const p of pred.andarilhos) {
         if (!p.fl.grp.visible) continue;
         p.x += p.dir * p.vel * dt;
@@ -582,6 +661,12 @@ function animar() {
         r.prof.bracoD.rotation.x = -.6 + Math.sin(t * 1.6 + r.prof.fase) * .35;
         r.prof.g.position.y = T + Math.sin(t * 2 + r.prof.fase) * .006;
       }
+      if (r.anel.visible) {   // seleção: o anel "abre" ao selecionar e depois respira de leve
+        const u = Math.min(1, (agora - (r.selDesde ?? 0)) / 420);
+        const s = reduzirMovimento ? 1 : .86 + .14 * (1 - Math.pow(1 - u, 3)) + Math.sin(t * 3.2) * .012;
+        r.anel.scale.set(s, 1, s);
+        matSelecao.opacity = reduzirMovimento ? .8 : .62 + Math.sin(t * 3.2) * .16;
+      }
       if (r.pulsoAte) {   // pulso de destaque da sala recém-cadastrada
         if (agora < r.pulsoAte) { r.volMat.color.set(SELECAO.hex); r.volMat.opacity = .25 + .25 * Math.sin(agora / 160); }
         else { r.pulsoAte = 0; r.status = ""; atualizarSalas(); }
@@ -589,9 +674,10 @@ function animar() {
     }
   }
 
-  if (rota) {
-    camera.position.lerp(rota.pos, .07); controles.target.lerp(rota.alvo, .09);
-    if (camera.position.distanceTo(rota.pos) < .05 && controles.target.distanceTo(rota.alvo) < .05) rota = null;
+  passoCamera();
+  if (pred && (precisaRotulos || rota || pred.pisos.some((fl) => fl.yAlvo !== undefined && fl.grp.position.y !== fl.yAlvo)) && agora - ultimoRotulo > 80) {
+    organizarRotulos(pred.salas, camera, { selecionada: estado.selecionada, hover: estado.hover, largura: innerWidth, altura: innerHeight });
+    precisaRotulos = false; ultimoRotulo = agora;
   }
   cena.desenhar();
 }

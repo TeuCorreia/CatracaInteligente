@@ -185,3 +185,17 @@ Regras recomendadas (Firebase → Realtime Database → Regras), senão as consu
 { "rules": { "alunos": { ".indexOn": ["matricula", "faceId"] }, "turmas": { ".indexOn": ["data"] } } }
 ```
 (mantenha as demais regras; o site faz fallback sem o índice, mas o firmware deve usá-lo.)
+
+## Modelos 3D (créditos)
+
+Árvores, arbustos, flores, carros e móveis do prédio 3D são modelos low-poly do **Kenney** (www.kenney.nl),
+licença **CC0** (domínio público): *Nature Kit*, *Car Kit*, *Furniture Kit*, *City Kit (Suburban)* e *City Kit (Commercial)* (a cidade em volta do campus, em `js/predio3d/cidade.js`). Ficam em `assets/modelos/`
+(licença em `assets/modelos/LICENSE-Kenney.txt`) e são carregados por `js/predio3d/modelos.js`.
+Se algum arquivo não carregar, o prédio usa a versão desenhada no código (plano B).
+
+### Prédio 3D — organização do código (`js/predio3d/`)
+`cena.js` (luz, céu, sombras estáticas, oclusão ambiental GTAO, qualidade alta/média/baixa automática) ·
+`predio.js` (prédio e salas) · `campus.js` (árvores, jardins, caminhos, piso, totem) · `cidade.js` (ruas, casas, carros, pedestres) ·
+`detalhes.js` (portão com catracas, estacionamento, rua da frente) · `rotulos.js` (etiquetas sem sobreposição) ·
+`painel.js` (painel lateral) · `app.js` (estado, modos — inclusive **Andares separados** —, câmera e interação).
+Diagnóstico de desempenho: abra `planta3d.html?medir` e use `window.__r3.info` no console.
