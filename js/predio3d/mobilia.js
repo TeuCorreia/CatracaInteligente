@@ -7,7 +7,6 @@
 // ============================================================
 import { mat } from "./recursos.js";
 import { T } from "./config.js";
-import { desenharModelo } from "./modelos.js";
 
 /** Grade de itens centralizada em x: chama `item(x, z, linha, coluna)` para cada posição. */
 function grade(colunas, linhas, passoX, z0, passoZ, item) {
@@ -24,7 +23,6 @@ function pes(p, x, z, w, d, h, material = mat.metal) {
 
 /** Cadeira com assento, encosto e pés. `frente` = +1 olha para -z (para o quadro). */
 function cadeira(p, x, z, frente = 1, material = mat.cadeira) {
-  if (desenharModelo(p, "cadeira", { x, y: T, z, rot: frente > 0 ? Math.PI : 0, altura: .8 })) return;   // modelo pronto (Kenney)
   p.caixa(.36, .04, .34, material, x, T + .27, z);                          // assento
   p.caixa(.36, .3, .04, material, x, T + .44, z + frente * .17);            // encosto
   pes(p, x, z, .34, .32, .25);
@@ -32,7 +30,6 @@ function cadeira(p, x, z, frente = 1, material = mat.cadeira) {
 
 /** Carteira com tampo e pés. */
 function carteira(p, x, z) {
-  if (desenharModelo(p, "mesa", { x, y: T, z, caixa: [.62, .5, .42] })) return;
   p.caixa(.62, .035, .42, mat.mesa, x, T + .46, z);
   pes(p, x, z, .6, .4, .44);
 }
@@ -44,11 +41,6 @@ function quadroBranco(p, largura, z) {
 }
 
 function mesaProfessor(p, z) {
-  if (desenharModelo(p, "escrivaninha", { x: 0, y: T, z, rot: Math.PI, caixa: [1.2, .62, .58] })) {
-    desenharModelo(p, "monitor", { x: .25, y: T + .62, z: z - .05, rot: Math.PI, altura: .36 });
-    desenharModelo(p, "cadeiraEscritorio", { x: -.15, y: T, z: z - .55, altura: .95 });
-    return;
-  }
   p.caixa(1.15, .04, .55, mat.madeira, 0, T + .5, z);                      // tampo
   p.caixa(.05, .48, .5, mat.madeira, -.55, T + .25, z);                     // laterais
   p.caixa(.05, .48, .5, mat.madeira, .55, T + .25, z);
@@ -68,10 +60,7 @@ function salaDeAula(p, sw, sd) {
     carteira(p, x, z);
     cadeira(p, x, z + .34);
   });
-  if (!desenharModelo(p, "estante", { x: sw / 2 - .32, y: T, z: sd / 2 - .5, rot: -Math.PI / 2, altura: 1.25 }))
-    p.caixa(.4, .9, .35, mat.estante, sw / 2 - .35, T + .45, sd / 2 - .5);     // armário ao lado da porta
-  desenharModelo(p, "vaso", { x: -sw / 2 + .35, y: T, z: -sd / 2 + .35, altura: 1.1 });   // planta no canto
-  desenharModelo(p, "lixeira", { x: -sw / 2 + .3, y: T, z: sd / 2 - .35, altura: .5 });
+  p.caixa(.4, .9, .35, mat.estante, sw / 2 - .35, T + .45, sd / 2 - .5);     // armário ao lado da porta
 }
 
 function auditorio(p, sw, sd) {
@@ -81,10 +70,6 @@ function auditorio(p, sw, sd) {
   p.caixa(sw * .55 + .1, 1.1, .03, mat.moldura, 0, 1.25, fundo + .06);      // telão com moldura
   p.caixa(sw * .55, 1.0, .04, mat.tela, 0, 1.25, fundo + .08);
   p.caixa(.4, .55, .3, mat.madeira, sw * .3, T + .35 + .27, fundo + 1.2);   // púlpito
-  for (const s of [-1, 1]) {
-    desenharModelo(p, "caixaSom", { x: s * (sw / 2 - .45), y: T + .35, z: fundo + .5, altura: .8 });
-    desenharModelo(p, "vaso", { x: s * (sw / 2 - .4), y: T, z: fundo + 2.2, altura: 1.0 });
-  }
   const colunas = Math.floor((sw - 1.4) / .6), linhas = Math.floor((sd - 3.2) / .62);
   grade(colunas, linhas, .6, fundo + 2.5, .62, (x, z, _r, c) => {
     if (c === Math.floor(colunas / 2)) return;                               // corredor central
@@ -95,13 +80,9 @@ function auditorio(p, sw, sd) {
 }
 
 function salaDeReuniao(p, sw, sd) {
-  if (!desenharModelo(p, "mesa", { x: 0, y: T, z: 0, caixa: [sw * .62, .55, 1.0] })) {
-    p.caixa(sw * .62, .05, 1.0, mat.madeira, 0, T + .5, 0);                   // tampo
-    p.caixa(.12, .45, .7, mat.metal, -sw * .2, T + .25, 0);                   // pés-painel
-    p.caixa(.12, .45, .7, mat.metal, sw * .2, T + .25, 0);
-  }
-  desenharModelo(p, "notebook", { x: -.3, y: T + .55, z: -.2, rot: Math.PI, altura: .2 });
-  desenharModelo(p, "vaso", { x: -sw / 2 + .35, y: T, z: sd / 2 - .4, altura: 1.1 });
+  p.caixa(sw * .62, .05, 1.0, mat.madeira, 0, T + .5, 0);                   // tampo
+  p.caixa(.12, .45, .7, mat.metal, -sw * .2, T + .25, 0);                   // pés-painel
+  p.caixa(.12, .45, .7, mat.metal, sw * .2, T + .25, 0);
   for (let i = 0; i < 4; i++) {
     const x = -.8 + i * .55;
     cadeira(p, x, -.75, -1);
@@ -110,7 +91,6 @@ function salaDeReuniao(p, sw, sd) {
   p.caixa(sw * .6 + .08, .58, .03, mat.estrutura, 0, 1.1, -sd / 2 + .06);   // TV
   p.caixa(sw * .6, .5, .04, mat.tela, 0, 1.1, -sd / 2 + .08);
   // estante com livros
-  if (desenharModelo(p, "estante", { x: sw / 2 - .6, y: T, z: sd / 2 - .3, rot: Math.PI, altura: 1.3 })) return;
   p.caixa(.9, 1.1, .3, mat.estante, sw / 2 - .6, T + .55, sd / 2 - .5);
   mat.livros.forEach((m, i) => p.caixa(.18, .26, .22, m, sw / 2 - .95 + i * .2, T + .78, sd / 2 - .5));
 }

@@ -20,17 +20,14 @@
 
   <div id="topo">
     <div class="glass marca">
-      <a href="index.html" title="Voltar ao menu" aria-label="Voltar ao menu">←<span class="rot-menu"> Menu</span></a>
-      <div class="titulo"><b>Prédio 3D</b><span class="s" id="stats" role="status">carregando…</span></div>
+      <a href="index.html">← Menu</a>
+      <div>Prédio 3D<span class="s" id="stats" role="status">carregando…</span></div>
       <span class="usuario"><span id="usuario"></span><span class="ponto"> · </span><button type="button" id="sair" class="texto">Sair</button></span>
     </div>
-    <div class="glass barra" role="toolbar" aria-label="Controles do prédio 3D">
+    <div class="glass barra">
       <span id="modos" role="group" aria-label="Modo de visualização"></span>
-      <span class="sep" aria-hidden="true"></span>
-      <button type="button" id="vista-inicial" class="icone" title="Voltar à vista inicial (tecla Home)" aria-label="Voltar à vista inicial"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/></svg></button>
-      <span class="sep" aria-hidden="true"></span>
-      <label class="campo-barra" title="Data das aulas"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><input type="date" id="data" aria-label="Data das aulas" /></label>
-      <label class="campo-barra" title="Horário (opcional): mostra o que está livre nesse intervalo"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+      <label class="campo-barra">Data <input type="date" id="data" aria-label="Data das aulas" /></label>
+      <label class="campo-barra">Horário
         <input type="time" id="ini" aria-label="Início do horário (opcional)" /> –
         <input type="time" id="fim" aria-label="Fim do horário (opcional)" />
         <button type="button" id="limpar-horario" class="texto" title="Limpar horário (ver o dia todo)" aria-label="Limpar horário">✕</button>
