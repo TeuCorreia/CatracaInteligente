@@ -1,0 +1,29 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/catraca-handler.js": {
+      "maxDuration": 25,
+      "includeFiles": "node_modules/{@vladmandic/face-api/model/**,@tensorflow/tfjs-backend-wasm/dist/*.wasm}"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/catraca/:grupo/:acao",
+      "destination": "/api/catraca-handler?grupo=:grupo&acao=:acao"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/catraca.html",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "Permissions-Policy", "value": "camera=(self), microphone=()" }
+      ]
+    }
+  ]
+}
+

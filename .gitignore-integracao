@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env*
+.vercel/
+.catraca-local/
+firebase-admin.json
+firmware/CatracaESP32/Segredos.h
+firmware/CatracaESP32/ServidorLocal.h
+

@@ -1,0 +1,84 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "perfis": {
+      "$uid": { ".read": "auth != null && auth.uid === $uid" }
+    },
+
+    "faciais_alunos": {
+      ".read": "auth != null && root.child('perfis').child(auth.uid).child('papel').val() === 'admin'",
+      ".write": "auth != null && root.child('perfis').child(auth.uid).child('papel').val() === 'admin'"
+    },
+
+    "faciais_professores": {
+      ".read": "auth != null && root.child('perfis').child(auth.uid).child('papel').val() === 'admin'",
+      ".write": "auth != null && root.child('perfis').child(auth.uid).child('papel').val() === 'admin'"
+    },
+
+    "alunos": {
+      ".read": true,
+      ".write": true,
+      ".indexOn": ["matricula", "faceId"],
+      "$id": {
+        ".validate": "!newData.exists() || newData.hasChildren(['nome', 'matricula'])"
+      }
+    },
+
+    "professores": {
+      ".read": true,
+      ".write": true,
+      ".indexOn": ["email"],
+      "$id": {
+        ".validate": "!newData.exists() || newData.hasChildren(['nome', 'email'])"
+      }
+    },
+
+    "disciplinas": {
+      ".read": true,
+      ".write": true,
+      ".indexOn": ["professorId"],
+      "$id": {
+        ".validate": "!newData.exists() || newData.hasChildren(['nome', 'professorId'])"
+      }
+    },
+
+    "alunos_disciplinas": {
+      ".read": true,
+      ".write": true,
+      "$alunoId": {
+        "$disciplinaId": {
+          ".validate": "!newData.exists() || newData.val() === true"
+        }
+      }
+    },
+
+    "turmas": {
+      ".read": true,
+      ".write": true,
+      ".indexOn": ["data"],
+      "$id": {
+        ".validate": "!newData.exists() || newData.hasChildren(['salaId', 'data', 'horario'])"
+      }
+    },
+
+    "salas": {
+      ".read": true,
+      ".write": true,
+      ".indexOn": ["numero", "andar"],
+      "$id": {
+        ".validate": "!newData.exists() || (newData.hasChildren(['numero', 'modulo', 'andar', 'capacidade']) && newData.child('capacidade').isNumber() && newData.child('capacidade').val() > 0)"
+      }
+    },
+
+    "logs_acesso": {
+      ".read": true,
+      ".write": true,
+      ".indexOn": ["timestamp"],
+      "$id": {
+        ".validate": "!newData.exists() || (newData.hasChildren(['status', 'timestamp']) && (newData.child('status').val() === 'liberado' || newData.child('status').val() === 'negado'))"
+      }
+    }
+  }
+}

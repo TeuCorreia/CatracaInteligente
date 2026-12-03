@@ -1,5 +1,19 @@
 {
+  "name": "catraca-inteligente-vercel",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "build": "node scripts/build-vercel.mjs"
+  },
   "dependencies": {
-    "firebase": "^12.19.0"
+    "@tensorflow/tfjs": "4.22.0",
+    "@tensorflow/tfjs-backend-wasm": "4.22.0",
+    "@vladmandic/face-api": "1.7.14",
+    "firebase": "^13.4.0",
+    "firebase-admin": "14.5.1",
+    "jpeg-js": "0.4.4"
   }
 }

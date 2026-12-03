@@ -180,8 +180,18 @@ turmas/{turmaId}                      = { disciplinaId, salaId, data, horario, h
 2. `GET <DATABASE_URL>/alunos_disciplinas/<alunoId>.json` → ids das turmas do aluno
 3. `GET <DATABASE_URL>/turmas.json?orderBy="data"&equalTo="AAAA-MM-DD"` → aulas de hoje; ficar com as de `disciplinaId` ∈ passo 2 e comparar `horario`/`horarioFim` com a hora atual (aceita-se chegar até 30 min antes)
 
-Regras recomendadas (Firebase → Realtime Database → Regras), senão as consultas `orderBy` são recusadas:
-```json
-{ "rules": { "alunos": { ".indexOn": ["matricula", "faceId"] }, "turmas": { ".indexOn": ["data"] } } }
+### Regras do banco (importante)
+
+O site usa login de demonstração no navegador e **não autentica no Firebase Auth**. Por isso as
+regras publicadas precisam liberar leitura/escrita nas coleções que ele usa (`alunos`,
+`professores`, `disciplinas`, `alunos_disciplinas`, `turmas`, `salas`, `logs_acesso`). O arquivo
+`database.rules.json` já traz essas regras e os índices (`.indexOn`) recomendados. Publique com:
+
+```bash
+firebase deploy --only database
 ```
-(mantenha as demais regras; o site faz fallback sem o índice, mas o firmware deve usá-lo.)
+
+As coleções da catraca portátil (`perfis`, `faciais_alunos`, `faciais_professores`) continuam
+restritas ao Firebase Auth/admin. Em produção, troque o login de demonstração por Firebase Auth e
+volte a exigir `auth != null` nas regras do site — hoje o banco fica acessível publicamente para o
+funcionamento da demonstração.
